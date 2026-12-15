@@ -6,3 +6,9 @@ dist/
 *.log
 .DS_Store
 .vite/
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+backend/.pytest_cache/

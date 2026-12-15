@@ -1,7 +1,7 @@
 /*
  * The one place the frontend calls the backend. Every service goes through request(),
  * so error handling and the base path live here. Paths are relative (/api/...) and the
- * Vite dev proxy forwards them to Express.
+ * Vite dev proxy forwards them to the FastAPI backend.
  */
 const BASE = '/api';
 

@@ -1,0 +1,19 @@
+{
+  "name": "lms",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Loan Management System: React + Vite frontend and FastAPI backend",
+  "scripts": {
+    "setup": "npm install && npm --prefix frontend install && python -m pip install -r backend/requirements.txt",
+    "dev": "concurrently -n backend,frontend -c blue,green \"npm run backend\" \"npm run frontend\"",
+    "backend": "python -m uvicorn app.main:app --app-dir backend --reload --port 5000",
+    "frontend": "npm --prefix frontend run dev",
+    "test": "python -m pytest backend/tests -q",
+    "build": "npm --prefix frontend run build",
+    "start": "python -m uvicorn app.main:app --app-dir backend --port 5000",
+    "lint": "npm --prefix frontend run lint"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.2"
+  }
+}

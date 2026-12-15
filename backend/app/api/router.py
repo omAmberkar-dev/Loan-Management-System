@@ -1,0 +1,12 @@
+"""Collects every feature router under the /api prefix.
+
+To add a feature: create app/api/routes/<feature>.py with a `router`, then include it here.
+"""
+
+from fastapi import APIRouter
+
+from app.api.routes import health
+
+api_router = APIRouter(prefix="/api")
+
+api_router.include_router(health.router)
