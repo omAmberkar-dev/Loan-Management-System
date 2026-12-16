@@ -44,8 +44,8 @@ SAP  package ZFS_LMSW               tables ZFS_LMSW_T###, OData ZAPI_FS_WEB_*_O4
 | Layer | Responsibility | Must not |
 | --- | --- | --- |
 | Frontend pages | One screen per route | Hold business rules |
-| Frontend components | Reusable UI (`components/ui`, `components/layout`) | Call the network directly |
-| Frontend services and `utils/apiClient.js` | All HTTP calls | Be called from components without a service |
+| Frontend components | Reusable UI (one folder each under `components/`) | Call the network directly |
+| Frontend services and `utils/apiClient.ts` | All HTTP calls | Be called from components without a service |
 | Backend routes (`app/api/routes`) | Map URL to controller, declare response model | Contain logic |
 | Backend controllers (`app/controllers`) | Read request, call service, shape response | Call SAP directly |
 | Backend services (`app/services`) | Call SAP, map OData to screen models | Store data or cache business data |
@@ -59,8 +59,8 @@ SAP  package ZFS_LMSW               tables ZFS_LMSW_T###, OData ZAPI_FS_WEB_*_O4
 LMS/
   package.json            root: setup, dev, build, start (concurrently)
   AGENTS.md               rules for AI agents working in this repo
-  .docs/specs/            agent instructions (this file, DDIC_SPEC.md)
-  .docs/design/           design documents (LOANS_DATA_MODEL.md)
+  .docs/specs/            agent instructions (this file, DDIC_SPEC.md, SAP_CONNECTION.md)
+  .docs/design/           design documents (LOANS_DATA_MODEL.md, SIGN_IN.md)
   .docs/decisions/        decisions log
   frontend/               React + Vite + Tailwind
     src/
@@ -72,18 +72,22 @@ LMS/
       main.py             app factory and entry point (uvicorn app.main:app)
       core/config.py      settings from environment and .env (pydantic-settings)
       api/router.py       collects feature routers under /api
-      api/routes/         one router file per feature (health.py)
+      api/routes/         one router file per feature (health.py, auth.py, sap.py, sap_bridge.py)
+      integrations/sap/   transport.py: the SAP connection (direct, relay, bridge)
       controllers/        request handlers
-      services/           business and SAP calls
+      services/           business and SAP calls (auth_service.py, captcha_service.py, sap_service.py)
       schemas/            Pydantic request and response models
       middleware/         error_handlers.py (JSON errors, CORS set in main.py)
       utils/errors.py     ApiError, NotFoundError, BadRequestError, ConflictError
-    tests/                pytest tests (test_health.py)
+    serve.py              starts the backend on APP_HOST, port 5055 (npm run backend)
+    tests/                pytest tests
 ```
 
 #### Frontend
 
 For the frontend, the code is going to be stored within the `/frontend/src` directory.
+
+Status: the frontend is TypeScript and follows this folder structure (a folder per component and page, `index.ts` in each, shared `types/` and `hooks/`). shadcn components and a `.module.css` per component are not adopted yet; screens use Tailwind classes and the design tokens. See `.docs/decisions/`.
 
 Within the `/frontend/src` directory, the project must be structured as follows:
 
@@ -232,7 +236,8 @@ The look is taken from the Loans-Against-Securities reference UI. Its tokens are
 
 ### Configuration
 
-- `backend/.env` (copy from `.env.example`): `CLIENT_ORIGIN`, `APP_ENV`, `LOG_LEVEL`, plus the SAP connection reference (not yet defined). Read through `app/core/config.py` only.
+- One `.env` at the **project root** (copy `backend/.env.example` to it), read by the backend and the Vite dev server: `CLIENT_ORIGIN`, `APP_HOST`, `APP_ENV`, `LOG_LEVEL` and the `SAP_*` settings (see `.docs/specs/SAP_CONNECTION.md`). The backend reads it through `app/core/config.py` only. Start from the root.
+- `APP_HOST=127.0.0.1` keeps the app on this machine; `APP_HOST=0.0.0.0` opens it to the local network (backend, dev server and CORS).
 - `frontend/.env`: `VITE_BACKEND_URL` for the dev proxy.
 - Secrets (SAP service password, external API keys) are never committed. They come from the environment or a key vault.
 - Non-secret runtime configuration (SAP host per environment, service paths, timeouts) is held in an Azure configuration database. The backend loads it at startup. If that database is unreachable the backend cannot start. Open point 7.
@@ -451,7 +456,7 @@ Standard SAP APIs usable as they are: Business Partner (customer master), compan
 
 ## 9. Frontend rules
 
-- One route tree for operations, in `routes/AppRoutes.jsx`, inside `MainLayout`.
+- One route tree for operations, in `routes/AppRoutes.tsx`, inside `MainLayout`.
 - A shared status component renders `wfStatus`, `lifeStatus`, last action, remarks and buttons from `allowedActions`. Every screen uses it.
 - Status labels and colours come from `GET /api/status/codes`. Nothing hard-coded.
 - No business data in local storage. Only the sign-in token and UI state.

@@ -7,13 +7,13 @@ Rules for any AI agent working in this repository. Read this file and `.docs/spe
 - Change only the files the task needs. Name the files you expect to touch before editing, if the task is not already specific about them.
 - Do not refactor, rename, reformat or "tidy" code outside the task. Note unrelated problems in your final message instead.
 - Do not change another flow to make your change work. If the fix needs it, stop and ask.
-- Do not change shared pieces (`frontend/src/utils/apiClient.js`, `frontend/src/index.css` tokens, `backend/app/main.py`, `backend/app/api/router.py`, `backend/app/middleware/error_handlers.py`, `requirements.txt`, root and frontend `package.json`) unless the task names them or cannot be done without them. If one must change, say why and keep the change minimal.
+- Do not change shared pieces (`frontend/src/utils/apiClient.ts`, `frontend/src/index.css` tokens, `backend/app/main.py`, `backend/app/api/router.py`, `backend/app/middleware/error_handlers.py`, `requirements.txt`, root and frontend `package.json`) unless the task names them or cannot be done without them. If one must change, say why and keep the change minimal.
 - Do not add dependencies unless the task needs them. State each new dependency and why.
 - One task, one change set. Do not bundle unrelated fixes.
 
 ## Respect the architecture
 
-- Call path is fixed: frontend → backend → SAP. Screens never call SAP or the backend directly; they go through `frontend/src/services/`, which go through `utils/apiClient.js`.
+- Call path is fixed: frontend → backend → SAP. Screens never call SAP or the backend directly; they go through `frontend/src/services/`, which go through `utils/apiClient.ts`.
 - Backend layers: route → controller → service. Controllers do not call SAP. Services do not store data.
 - The backend stores no business data and no business cache. Do not add a database, file store, or local cache for business records.
 - Business rules (status transitions, maker-checker, drawing power, interest, charges, allocation, posting) belong in SAP. Do not reimplement them in React or FastAPI. If a task seems to need a rule in the frontend or backend, stop and ask.
@@ -35,10 +35,11 @@ Generated documentation cn be classified as one of two types:
 
 | Need | Put it in |
 | --- | --- |
-| New screen | `frontend/src/pages/` plus a route in `routes/AppRoutes.jsx` |
-| Reusable UI | `frontend/src/components/ui/` (export from `index.js`) |
-| Layout or navigation | `frontend/src/components/layout/` |
-| New backend call | `frontend/src/services/<area>Service.js` |
+| New screen | `frontend/src/pages/<Name>/` (`<name>.tsx` and `index.ts`) plus a route in `routes/AppRoutes.tsx` |
+| Reusable UI | `frontend/src/components/<Name>/` (`<name>.tsx` and `index.ts`; form fields under `components/Fields/`) |
+| Layout or navigation | `frontend/src/components/TopBar/`, `SideBar/`, `MainLayout/` |
+| New backend call | `frontend/src/services/<area>Service.ts` |
+| Shared types, hooks | `frontend/src/types/index.ts`, `frontend/src/hooks/` |
 | New backend endpoint | `backend/app/api/routes/<area>.py` (router), `app/controllers/<area>_controller.py`, `app/services/<area>_service.py`, `app/schemas/<area>.py` (models). Include the router in `app/api/router.py`. Add a test in `backend/tests/` |
 | Error type | `backend/app/utils/errors.py` |
 
