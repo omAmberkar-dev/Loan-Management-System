@@ -1,7 +1,7 @@
 """FastAPI application factory and entry point.
 
 Run locally (from the repo root):   npm run backend
-Interactive API docs:               http://localhost:5000/docs
+Interactive API docs:               http://localhost:5055/docs
 """
 
 import logging
