@@ -82,7 +82,7 @@ Property names are PascalCase business names, not table field names: `SanctionId
 | `allocate` (Receipts) | The above plus `RunDate`. SAP applies the allocation order |
 | `cancelAllocation` (Allocations) | `ActorId`, `Origin`, `RequestId`, `Remark` |
 
-`allowedActions(ActorId)` is a bound function that returns the buttons a screen may show. RAP's built-in operation control cannot do this when all calls arrive as one technical user.
+`allowedActions(ActorId)` is a bound function that returns the buttons a screen may show. RAP's built-in operation control cannot do this while all calls arrive as one shared SAP user (section 6).
 
 **Concurrency.** `SAP_LAST_CHANGED_AT` is the ETag. The backend passes it to screens as `version` and sends it back as `If-Match`. SAP answers 412 on a mismatch, which the backend returns as 409. No `VERSION` column is needed.
 

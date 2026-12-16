@@ -44,8 +44,8 @@ SAP  package ZFS_LMSW               tables ZFS_LMSW_T###, OData ZAPI_FS_WEB_*_O4
 | Layer | Responsibility | Must not |
 | --- | --- | --- |
 | Frontend pages | One screen per route | Hold business rules |
-| Frontend components | Reusable UI (`components/ui`, `components/layout`) | Call the network directly |
-| Frontend services and `utils/apiClient.js` | All HTTP calls | Be called from components without a service |
+| Frontend components | Reusable UI (one folder each under `components/`) | Call the network directly |
+| Frontend services and `utils/apiClient.ts` | All HTTP calls | Be called from components without a service |
 | Backend routes (`app/api/routes`) | Map URL to controller, declare response model | Contain logic |
 | Backend controllers (`app/controllers`) | Read request, call service, shape response | Call SAP directly |
 | Backend services (`app/services`) | Call SAP, map OData to screen models | Store data or cache business data |
@@ -59,8 +59,8 @@ SAP  package ZFS_LMSW               tables ZFS_LMSW_T###, OData ZAPI_FS_WEB_*_O4
 LMS/
   package.json            root: setup, dev, build, start (concurrently)
   AGENTS.md               rules for AI agents working in this repo
-  .docs/specs/            agent instructions (this file, DDIC_SPEC.md)
-  .docs/design/           design documents (LOANS_DATA_MODEL.md)
+  .docs/specs/            agent instructions (this file, DDIC_SPEC.md, SAP_CONNECTION.md)
+  .docs/design/           design documents (LOANS_DATA_MODEL.md, SIGN_IN.md)
   .docs/decisions/        decisions log
   frontend/               React + Vite + Tailwind
     src/
@@ -72,18 +72,22 @@ LMS/
       main.py             app factory and entry point (uvicorn app.main:app)
       core/config.py      settings from environment and .env (pydantic-settings)
       api/router.py       collects feature routers under /api
-      api/routes/         one router file per feature (health.py)
+      api/routes/         one router file per feature (health.py, auth.py, sap.py, sap_bridge.py)
+      integrations/sap/   transport.py: the SAP connection (direct, relay, bridge)
       controllers/        request handlers
-      services/           business and SAP calls
+      services/           business and SAP calls (auth_service.py, captcha_service.py, sap_service.py)
       schemas/            Pydantic request and response models
       middleware/         error_handlers.py (JSON errors, CORS set in main.py)
       utils/errors.py     ApiError, NotFoundError, BadRequestError, ConflictError
-    tests/                pytest tests (test_health.py)
+    serve.py              starts the backend on APP_HOST, port 5055 (npm run backend)
+    tests/                pytest tests
 ```
 
 #### Frontend
 
 For the frontend, the code is going to be stored within the `/frontend/src` directory.
+
+Status: the frontend is TypeScript and follows this folder structure (a folder per component and page, `index.ts` in each, shared `types/` and `hooks/`). shadcn components and a `.module.css` per component are not adopted yet; screens use Tailwind classes and the design tokens. See `.docs/decisions/`.
 
 Within the `/frontend/src` directory, the project must be structured as follows:
 
@@ -233,7 +237,8 @@ The look is taken from the Loans-Against-Securities reference UI. Its tokens are
 
 ### Configuration
 
-- `backend/.env` (copy from `.env.example`): `CLIENT_ORIGIN`, `APP_ENV`, `LOG_LEVEL`, plus the SAP connection reference (not yet defined). Read through `app/core/config.py` only.
+- One `.env` at the **project root** (copy `backend/.env.example` to it), read by the backend and the Vite dev server: `CLIENT_ORIGIN`, `APP_HOST`, `APP_ENV`, `LOG_LEVEL` and the `SAP_*` settings (see `.docs/specs/SAP_CONNECTION.md`). The backend reads it through `app/core/config.py` only. Start from the root.
+- `APP_HOST=127.0.0.1` keeps the app on this machine; `APP_HOST=0.0.0.0` opens it to the local network (backend, dev server and CORS).
 - `frontend/.env`: `VITE_BACKEND_URL` for the dev proxy.
 - Secrets (SAP service password, external API keys) are never committed. They come from the environment or a key vault.
 - Non-secret runtime configuration (SAP host per environment, service paths, timeouts) is held in an Azure configuration database. The backend loads it at startup. If that database is unreachable the backend cannot start. Open point 7.
@@ -406,29 +411,21 @@ Each step is keyed by business date. A rerun changes nothing.
 
 ---
 
-## 8. SAP OData services (to be created in `ZFS_LMSW`)
+## 8. SAP OData services (in `ZFS_LMSW`)
 
-Service, entity and class names in this section are provisional (open point 13). Only DDIC names are decided.
+Seven OData V4 services, one per business area. Entities, actions, write rules, names and build order are in `.docs/design/ODATA_SERVICES.md`.
 
-| Binding | Entities | Stage |
+| Binding | Covers | Stage |
 | --- | --- | --- |
-| `ZAPI_FS_WEB_CUST_O4` | Customers, KeyIndividuals, CustDocs | 1 |
-| `ZAPI_FS_WEB_PROD_O4` | Products, Rates | Reference |
-| `ZAPI_FS_WEB_SANC_O4` | Sanctions, SanctionDocs | 2, 3 |
-| `ZAPI_FS_WEB_DRAW_O4` | Drawdowns, Schedules | 4, 5 |
-| `ZAPI_FS_WEB_INV_O4` | Invoices | 6 |
-| `ZAPI_FS_WEB_RCPT_O4` | Receipts | 7, 8 |
-| `ZAPI_FS_WEB_ALLOC_O4` | Allocations | 9 |
-| `ZAPI_FS_WEB_CHRG_O4` | Charges | 10, 11 |
-| `ZAPI_FS_WEB_PREP_O4` | Prepayments | 12 |
-| `ZAPI_FS_WEB_LEDG_O4` | LedgerLines | 13 |
-| `ZAPI_FS_WEB_RPT_O4` | DPD, exposure, ROI (CDS views) | 14 |
-| `ZAPI_FS_WEB_STAT_O4` | StatusHistory, StatusMaster | All |
-| `ZAPI_FS_WEB_EOD_O4` | EodRuns | Ops |
-| `ZAPI_FS_WEB_AUD_O4` | AuditEvents | Ops |
-| `ZAPI_FS_WEB_USR_O4` | UserScope | All |
+| `ZFS_LMSW_SB_ACCESS_O4` | Users, roles, permissions, user roles | All |
+| `ZFS_LMSW_SB_MASTER_O4` | Status codes, document types, product types, dropdown values | Reference |
+| `ZFS_LMSW_SB_CUSTOMER_O4` | Customers, key individuals | 1 |
+| `ZFS_LMSW_SB_LOAN_O4` | Sanctions, drawdowns, fees, dues, rate changes, prepayments | 2 to 5, 10 to 12, 15 |
+| `ZFS_LMSW_SB_COLLECTION_O4` | Receipts, allocations, invoices | 6 to 9 |
+| `ZFS_LMSW_SB_WORKFLOW_O4` | Approval queue, documents, pushbacks, status history | All |
+| `ZFS_LMSW_SB_REPORT_O4` | Statement, DPD, exposure, ROI, EOD runs | 13, 14, Ops |
 
-Every workflow entity exposes the bound actions `submit`, `pushBack`, `approve`, `reject`, `cancel`, all calling `ZCL_FS_WEB_WF`.
+Every workflow entity exposes the bound actions `submit`, `pushBack`, `approve`, `reject`, `cancel`, all calling one shared workflow class.
 
 Standard SAP APIs usable as they are: Business Partner (customer master), company code and GL reads, and the FI posting call inside `ZCL_FS_WEB_POST`.
 
@@ -452,7 +449,7 @@ Standard SAP APIs usable as they are: Business Partner (customer master), compan
 
 ## 9. Frontend rules
 
-- One route tree for operations, in `routes/AppRoutes.jsx`, inside `MainLayout`.
+- One route tree for operations, in `routes/AppRoutes.tsx`, inside `MainLayout`.
 - A shared status component renders `wfStatus`, `lifeStatus`, last action, remarks and buttons from `allowedActions`. Every screen uses it.
 - Status labels and colours come from `GET /api/status/codes`. Nothing hard-coded.
 - No business data in local storage. Only the sign-in token and UI state.
@@ -501,10 +498,10 @@ Standard SAP APIs usable as they are: Business Partner (customer master), compan
 ### Open
 
 1. **Approach A or B.** Keep the existing ABAP reports as the rule engine (A, recommended), or rebuild the rules in Python and retire the reports (B)?
-2. **Identity to SAP.** Principal propagation (SSO), or per-user SAP login? A single shared service account would stop SAP from telling users apart. The BFF must not use one.
+2. **Identity to SAP.** Decided: one SAP user per LMS user. Until those users exist, all LMS users share one SAP user. This is for development only, because SAP cannot tell the users apart. How users are propagated is still open.
 3. **Stage 8 (receipt approval).** Separate report, or the status inside R006? Confirm the shared status model covers it.
 4. **Penal rate.** A spread on the product with a per-sanction override, or kept on the sanction (`T025`)?
-5. **Stage 15, interest rate change.** Its own stage, or left out? (`T029` holds the history.)
+5. **Stage 15, interest rate change.** Decided: it needs maker-checker. Whether it is its own stage is still open. (`T029` holds the history.)
 6. **Lifecycle values.** Is `REVERSED` needed for a drawdown?
 7. **Config changes.** Maker-checker on configuration through the same SAP workflow, or the Azure configuration database with its own approval? Is the Azure database needed at all, or can config live in SAP?
 8. **Permission matrix changes.** Should changes to `T003` need maker-checker?
@@ -512,5 +509,5 @@ Standard SAP APIs usable as they are: Business Partner (customer master), compan
 10. **Origin system values.** Which solutions exist and what codes the origin fields in `ST001` and `ST002` hold (`CHAR 5`, against the `T038.CODE` length).
 11. **Pushback table.** `T037` has `TURN_COUNT` but no key yet and no field naming the pushed-back field.
 12. **Workflow fields in the schema.** `STATUS` is missing on most transaction tables, and `T005` has no transition columns, lifecycle status or `VERSION` lock field.
-13. **OData and class names.** `ZAPI_FS_WEB_*_O4` and `ZCL_FS_WEB_*` are provisional. Only DDIC names are decided.
+13. **OData and class names.** Decided: see `.docs/design/ODATA_SERVICES.md`, section 4.
 14. **Remaining schema points.** Listed in section 10 of `.docs/specs/DDIC_SPEC.md`.
