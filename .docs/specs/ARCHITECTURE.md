@@ -246,7 +246,7 @@ The look is taken from the Loans-Against-Securities reference UI. Its tokens are
 
 ## 5. Business objects and SAP tables
 
-Package `ZFS_LMS_WEB`. The schema is designed with the product owner before it is built. Naming and type rules are in `.docs/specs/DDIC_SPEC.md`. How the loan tables relate is in `.docs/design/LOANS_DATA_MODEL.md`. This section summarises them and must follow them.
+Package `ZFS_LMSW`, transport `DS4K907711`. How objects are created in SAP is in `.docs/specs/SAP_OBJECT_CREATION.md`. The schema is designed with the product owner before it is built. Naming and type rules are in `.docs/specs/DDIC_SPEC.md`. How the loan tables relate is in `.docs/design/LOANS_DATA_MODEL.md`. This section summarises them and must follow them.
 
 ### Conventions
 
@@ -410,7 +410,7 @@ Each step is keyed by business date. A rerun changes nothing.
 
 ---
 
-## 8. SAP OData services (to be created in `ZFS_LMS_WEB`)
+## 8. SAP OData services (to be created in `ZFS_LMSW`)
 
 Service, entity and class names in this section are provisional (open point 13). Only DDIC names are decided.
 
@@ -469,7 +469,7 @@ Standard SAP APIs usable as they are: Business Partner (customer master), compan
 
 1. ✅ Frontend (Vite + React + Tailwind) and backend base (FastAPI layers, pytest). Root `npm run dev` runs both.
 2. Agree open decisions (section 12).
-3. Make the DDIC design consistent. Then create `ZFS_LMS_WEB`, its transport and the nine number range objects.
+3. Make the DDIC design consistent. The product owner creates package `ZFS_LMSW` and transport `DS4K907711`. Then create the DDIC objects and the nine number range objects (see `.docs/specs/SAP_OBJECT_CREATION.md`).
 4. Create the status structure first (`T005`, `T037`, `T051`, `ZCL_FS_WEB_WF`). Every object depends on it.
 5. Create masters and their OData services. Smoke-test with `CUST_O4`.
 6. Backend: SAP client (CSRF, paging, retry), identity, generic status endpoints.

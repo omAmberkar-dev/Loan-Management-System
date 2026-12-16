@@ -24,7 +24,7 @@ Scope: the LMS is an internal ops web application. The goal is speed and simplic
 
 | Item | Proposal |
 |---|---|
-| Package | `ZFS_LMS_WEB` (description: "LMS Web") |
+| Package | `ZFS_LMSW` (description: "LMS Web") |
 | Table prefix | `ZFS_WEB_` (names stay within the 16-character limit) |
 | Service definitions and bindings | `ZFS_WEB_SD_*`, `ZAPI_FS_WEB_*_O4` (V4) |
 | ABAP classes | `ZCL_FS_WEB_WF` (status engine, one for all objects), `ZCL_FS_WEB_POST` (FI posting), `ZCL_FS_WEB_RULES` (drawing power, interest, charges, allocation) |
@@ -273,7 +273,7 @@ Rules enforced in `ZCL_FS_WEB_WF` and the authorisation objects:
 
 ---
 
-## 4. SAP OData V4 services (new, in `ZFS_LMS_WEB`)
+## 4. SAP OData V4 services (new, in `ZFS_LMSW`)
 
 Every workflow entity exposes the same bound actions: `submit`, `pushBack`, `approve`, `reject`, `cancel`. Each calls `ZCL_FS_WEB_WF`. Entity-specific actions are listed separately.
 
@@ -389,7 +389,7 @@ Rules that apply to the whole BFF:
 ## 8. Build sequence (after the design is agreed)
 
 1. Agree this design, including the open decisions below.
-2. Create `ZFS_LMS_WEB`, its transport and the number range object.
+2. Create `ZFS_LMSW`, its transport and the number range object.
 3. Create the status structure first (`STSM`, `STHIS`, `ZCL_FS_WEB_WF`), since every object depends on it.
 4. Create masters and their OData services, and smoke-test with `CUST_O4`.
 5. Build BFF identity and the generic status endpoints.
@@ -402,7 +402,7 @@ Rules that apply to the whole BFF:
 
 ## 9. Open decisions
 
-1. **Package and prefix:** `ZFS_LMS_WEB` and `ZFS_WEB_`?
+1. **Package and prefix:** `ZFS_LMSW` and `ZFS_WEB_`?
 2. **Identity to SAP:** how the BFF passes the signed-in user to SAP. Options: principal propagation (SSO), or per-user SAP login. The BFF should not use one shared service account for all users, because SAP authorisation then cannot tell users apart.
 3. **Stage 8 (receipt approval):** handled through the shared status structure, as designed?
 4. **Penal rate:** a spread on the product with a per-sanction override, as designed?

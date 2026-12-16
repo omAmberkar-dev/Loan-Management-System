@@ -1,14 +1,11 @@
 import { useState } from 'react';
-import { Navigate, Outlet } from 'react-router-dom';
-import { getUser } from '../../utils/session';
+import { Outlet } from 'react-router-dom';
 import SideBar from '../SideBar';
 import TopBar from '../TopBar';
 
-/* The signed-in frame: top bar on top, sidebar on the left, page on the grey canvas. Sends visitors who are not signed in to /login. */
+/* The signed-in frame: top bar on top, sidebar on the left, page on the grey canvas. Signed-out visitors are sent to /login by RequireAuth in the routes. */
 export default function MainLayout() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
-
-  if (!getUser()) return <Navigate to="/login" replace />;
 
   return (
     <div className="min-h-full">

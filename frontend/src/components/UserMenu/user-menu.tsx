@@ -1,13 +1,12 @@
 import { useCallback, useRef, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { LogOut, UserRound } from 'lucide-react';
+import { useAuth } from '../../auth/authContext';
 import useDismiss from '../../hooks/useDismiss';
-import { clearUser, getUser } from '../../utils/session';
 
 /* The round avatar in the top bar: opens a menu with Profile and Sign out. */
 export default function UserMenu() {
-  const navigate = useNavigate();
-  const user = getUser();
+  const { user, signOut: endSession } = useAuth();
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
 
@@ -19,10 +18,10 @@ export default function UserMenu() {
     'flex w-full items-center gap-2 rounded-sm px-3 py-2 text-left text-sm text-ink-secondary ' +
     'hover:bg-surface-hover hover:text-ink';
 
+  // RequireAuth sends the person to /login once the session is gone.
   function signOut() {
-    clearUser();
     setOpen(false);
-    navigate('/login', { replace: true });
+    void endSession();
   }
 
   return (

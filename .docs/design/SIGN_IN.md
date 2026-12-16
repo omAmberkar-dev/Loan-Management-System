@@ -17,16 +17,19 @@ Route `/login`, outside the signed-in layout. Layout and wording follow the LAS 
 - The check runs first in `POST /api/auth/login`. A wrong or expired code returns 400 with `details.field = "captcha"`.
 - A picture code slows a script down but does not stop a determined one. Attempt limits are still to be built.
 
-## Sign-in (current, temporary)
+## Sign-in
 
-- `POST /api/auth/login` takes `username`, `password`, `captcha_id`, `captcha`. A wrong user or password returns the same 401 message, so it does not say which was wrong.
-- Only a demo user is accepted, defined in `backend/app/services/auth_service.py` with a `TODO(sap-auth)` marker. The page pre-fills it. No SAP call is made.
-- Replace it with sign-in against the SAP user table once that table exists. At the same time move the pre-filled values out of `pages/Login/login.tsx`.
-- The session is the user object in the tab's `sessionStorage` (`utils/session.ts`). `MainLayout` sends anyone not signed in to `/login`. A real session replaces this.
+- `POST /api/auth/login` takes `username`, `password`, `captcha_id`, `captcha`. A wrong user or password returns the same message, so it does not say which was wrong. The security code is checked first.
+- Users and sessions are kept in the backend's local sign-in store (`backend/app/core/auth_store.py`, SQLite). It holds users and sessions only, never business data. Passwords are stored hashed.
+- The session is an HttpOnly cookie. The browser keeps no user object. `GET /api/auth/me` says who is signed in, `POST /api/auth/logout` ends the session, and `GET /api/users` lists users and roles for an admin.
+- A session ends after 30 idle minutes or 8 hours in total (`session_idle_minutes`, `session_max_hours`). While the person is active the page asks `/auth/me` about once a minute, which keeps the idle timer alive, and it shows the sign-in page with a notice as soon as the server ends the session.
+- Each user has a role and a list of grants (`area:action`, `*` matches anything). The sign-in answer carries them. `frontend/src/auth/permissions.js` only decides what the UI shows. It is not security: the backend and SAP do the real check.
+- `AuthProvider` owns the session, `RequireAuth` sends signed-out visitors to `/login` and back, and `RequireGrant` guards a page that needs one grant. Sidebar links carry a `needs` grant and are hidden without it.
+- Still to come: sign-in against the SAP user table, sign-in attempt limits and lock-out.
 
 ## SAP warning
 
-`components/SapStatusNotice/` asks the backend every 10 seconds whether SAP can be reached and shows the reason it gets. In bridge mode it also warns when this browser has no SAP Bridge email, or when that email's machine is offline. It clears itself when SAP comes back. It never blocks sign-in, because the demo sign-in does not need SAP. Block it once real SAP sign-in exists.
+`components/SapStatusNotice/` asks the backend every 10 seconds whether SAP can be reached and shows the reason it gets. In bridge mode it also warns when this browser has no SAP Bridge email, or when that email's machine is offline. It clears itself when SAP comes back. It never blocks sign-in, because the current sign-in does not call SAP. Block it once sign-in goes through SAP.
 
 ## Theme
 

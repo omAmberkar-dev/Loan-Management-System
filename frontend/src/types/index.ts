@@ -2,13 +2,31 @@
 
 export type Theme = 'light' | 'dark';
 
-/** The signed-in user, as the backend returns it and as the tab keeps it. Never holds a password. */
+/** The signed-in user, as the backend returns it. The session itself is an HttpOnly cookie, never kept in the browser. */
 export interface SessionUser {
   username: string;
   name: string;
-  roles: string[];
+  role: string;
+  roleLabel: string;
+  /** `area:action` strings, e.g. `customer:view`. `*` matches anything. */
+  grants: string[];
+  validFrom?: string | null;
+  validTo?: string | null;
 }
 
+export interface RoleSummary {
+  role: string;
+  label: string;
+  grants: string[];
+}
+
+/** GET /api/users */
+export interface UsersAndRoles {
+  users: SessionUser[];
+  roles: RoleSummary[];
+}
+
+/** POST /api/auth/login and GET /api/auth/me */
 export interface LoginResponse {
   user: SessionUser;
 }

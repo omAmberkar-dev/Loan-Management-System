@@ -4,7 +4,7 @@
  * Vite dev proxy forwards them to the FastAPI backend.
  */
 import type { ApiErrorBody } from '../types';
-import { getBridgeEmail } from './bridge';
+import { getBridgeEmail } from './bridge.ts';
 
 const BASE = '/api';
 

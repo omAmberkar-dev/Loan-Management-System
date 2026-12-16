@@ -20,7 +20,7 @@ Rules for any AI agent working in this repository. Read this file and `.docs/spe
 - Use the design tokens in `frontend/src/index.css`. Do not hard-code colours, radii or sizes that the tokens already define.
 - Follow the SAP conventions in `.docs/specs/ARCHITECTURE.md`.
 - Model schema, statuses and rules conceptually, by name and meaning. Never refer to a spreadsheet, workbook, tab, row, column or file ID in code, tests, comments, configuration or documentation. The one exception is the initial reference link in `.docs/specs/DDIC_SPEC.md`.
-- Before creating or changing any SAP DDIC object (table, structure, data element, domain), read `.docs/specs/DDIC_SPEC.md`. For how the loan entities relate to each other, read `.docs/design/LOANS_DATA_MODEL.md`.
+- Before creating or changing any SAP object, read `.docs/specs/SAP_OBJECT_CREATION.md` (package and transport). For DDIC objects (table, structure, data element, domain), also read `.docs/specs/DDIC_SPEC.md`. For how the loan entities relate to each other, read `.docs/design/LOANS_DATA_MODEL.md`.
 
 ## Where documentation goes
 
@@ -53,6 +53,7 @@ Generated documentation cn be classified as one of two types:
 ## Git
 
 - Commit only when the user asks. Use a short message that says what changed and why.
+- Whenever pushing changes, always pull( using --autostash to attempt to auto merge via git), and if any merge conflicts exist, offer the user the choice of allowing them to resolve the conflict, or whether to handle it yourself. When resolving conflicts yourself, always comment out the lines that are to be rejected instead of discarding them, so that they can be recovered in case of an incorrect merge resolution.
 - Do not push unless the user asks.
 - Never commit `.env` files, `node_modules`, `dist`.
 - Do not rewrite history, force-push, or change branches without asking.

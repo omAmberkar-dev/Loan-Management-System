@@ -1,9 +1,11 @@
 import { NavLink } from 'react-router-dom';
+import { useAuth } from '../../auth/authContext';
+import { can } from '../../auth/permissions';
 import { NAV_SECTIONS } from './navigation';
 
 /*
- * Sidebar: grouped sections, the active page marked with a blue tint.
- * On phones it slides in over the page (open prop, closed by onClose).
+ * Sidebar: grouped sections, the active page marked with a blue tint. A link shows only if the user holds
+ * the grant it needs. On phones it slides in over the page (open prop, closed by onClose).
  */
 interface SideBarProps {
   open: boolean;
@@ -11,6 +13,12 @@ interface SideBarProps {
 }
 
 export default function SideBar({ open, onClose }: SideBarProps) {
+  const { user } = useAuth();
+  const sections = NAV_SECTIONS.map((s) => ({
+    ...s,
+    items: s.items.filter((i) => !i.needs || can(user, ...i.needs)),
+  })).filter((s) => s.items.length > 0);
+
   return (
     <>
       {open && (
@@ -28,7 +36,7 @@ export default function SideBar({ open, onClose }: SideBarProps) {
           open ? 'translate-x-0' : '-translate-x-full',
         ].join(' ')}
       >
-        {NAV_SECTIONS.map((section) => (
+        {sections.map((section) => (
           <div key={section.label} className="mb-4">
             <p className="px-3 pb-1 pt-2 text-xs font-semibold uppercase tracking-wide text-ink-tertiary">
               {section.label}

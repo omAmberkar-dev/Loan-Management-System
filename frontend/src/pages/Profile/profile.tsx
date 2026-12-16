@@ -1,11 +1,11 @@
 import { UserRound } from 'lucide-react';
+import { useAuth } from '../../auth/authContext';
 import Badge from '../../components/Badge';
 import Card from '../../components/Card';
 import PageHeader from '../../components/PageHeader';
-import { getUser } from '../../utils/session';
 
 export default function Profile() {
-  const user = getUser();
+  const { user } = useAuth();
   const rows = [
     ['Name', user?.name || '—'],
     ['User id', user?.username || '—'],
@@ -29,7 +29,7 @@ export default function Profile() {
           ))}
           <dt className="text-ink-secondary">Roles</dt>
           <dd className="flex flex-wrap gap-1.5">
-            {(user?.roles?.length ? user.roles : ['—']).map((role) => (
+            {[user?.roleLabel || user?.role || '—'].map((role) => (
               <Badge key={role} tone="info">
                 {role}
               </Badge>

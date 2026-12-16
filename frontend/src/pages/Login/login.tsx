@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import type { FormEvent } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { ArrowRight, Eye, EyeOff } from 'lucide-react';
+import { useAuth } from '../../auth/authContext';
 import AuthEmblem from '../../components/AuthEmblem';
 import Button from '../../components/Button';
 import Captcha from '../../components/Fields/Captcha';
@@ -10,20 +11,16 @@ import LoginIntro from '../../components/LoginIntro';
 import SapBridgeChip from '../../components/SapBridgeChip';
 import SapStatusNotice from '../../components/SapStatusNotice';
 import ThemeToggle from '../../components/ThemeToggle';
-import { login } from '../../services/authService';
 import { ApiError } from '../../utils/apiClient';
-import { setUser } from '../../utils/session';
-
-// Demo entry values, pre-filled until SAP sign-in is built (see backend/app/services/auth_service.py).
-const DEMO_USERNAME = 'admin';
-const DEMO_PASSWORD = 'Admin@123';
 
 type FieldErrors = Partial<Record<'username' | 'password' | 'captcha', string>>;
 
 export default function Login() {
+  const { status, notice, signIn } = useAuth();
   const navigate = useNavigate();
-  const [username, setUsername] = useState(DEMO_USERNAME);
-  const [password, setPassword] = useState(DEMO_PASSWORD);
+  const location = useLocation();
+  const [username, setUsername] = useState('');
+  const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [captchaId, setCaptchaId] = useState('');
   const [captchaInput, setCaptchaInput] = useState('');
@@ -31,6 +28,12 @@ export default function Login() {
   const [errors, setErrors] = useState<FieldErrors>({});
   const [message, setMessage] = useState('');
   const [submitting, setSubmitting] = useState(false);
+
+  // Back to the page that sent the person here, else the customers list.
+  const from = (location.state as { from?: string } | null)?.from;
+  const target = from && from !== '/login' ? from : '/customers';
+
+  if (status === 'authed') return <Navigate to={target} replace />;
 
   function validate(): FieldErrors {
     const next: FieldErrors = {};
@@ -49,15 +52,21 @@ export default function Login() {
 
     setSubmitting(true);
     try {
-      const { user } = await login(username.trim(), password, captchaId, captchaInput);
-      setUser(user);
-      navigate('/', { replace: true });
+      await signIn(username.trim(), password, captchaId, captchaInput);
+      navigate(target, { replace: true });
     } catch (err) {
       // A sign-in attempt uses the security code up, so a new one is loaded either way.
       setCaptchaRefresh((n) => n + 1);
-      const text = err instanceof Error ? err.message : '';
-      if (err instanceof ApiError && err.details?.details?.field === 'captcha') setErrors({ captcha: text });
-      else setMessage(text || 'Unable to sign in. Please try again.');
+      if (err instanceof ApiError && err.details?.details?.field === 'captcha') {
+        setErrors({ captcha: err.message });
+      } else {
+        setPassword('');
+        setMessage(
+          err instanceof ApiError
+            ? err.message
+            : 'Could not reach the server. Make sure the LMS Central backend is running, then try again.',
+        );
+      }
     } finally {
       setSubmitting(false);
     }
@@ -122,9 +131,9 @@ export default function Login() {
               error={errors.captcha}
             />
 
-            {message && (
+            {(message || notice) && (
               <p role="alert" className="rounded-sm border border-error-border bg-error-soft px-3 py-2 text-sm text-error">
-                {message}
+                {message || notice}
               </p>
             )}
 

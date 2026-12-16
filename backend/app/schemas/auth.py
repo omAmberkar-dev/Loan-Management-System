@@ -1,4 +1,4 @@
-"""Request and response models for /auth. Never carries a password back."""
+"""Pydantic models for /auth and /users."""
 
 from pydantic import BaseModel, Field
 
@@ -10,17 +10,36 @@ class CaptchaResponse(BaseModel):
 
 
 class LoginRequest(BaseModel):
-    username: str = Field(min_length=1, max_length=100)
-    password: str = Field(min_length=1, max_length=200)
+    username: str = Field(min_length=1, max_length=64)
+    password: str = Field(min_length=1, max_length=128)
     captcha_id: str = Field(min_length=1, max_length=100)
     captcha: str = Field(min_length=1, max_length=10)
 
 
-class AuthUser(BaseModel):
+class UserOut(BaseModel):
     username: str
     name: str
-    roles: list[str]
+    role: str
+    roleLabel: str
+    grants: list[str]
+    validFrom: str | None = None
+    validTo: str | None = None
 
 
-class LoginResponse(BaseModel):
-    user: AuthUser
+class SessionResponse(BaseModel):
+    user: UserOut
+
+
+class RoleOut(BaseModel):
+    role: str
+    label: str
+    grants: list[str]
+
+
+class UsersResponse(BaseModel):
+    users: list[UserOut]
+    roles: list[RoleOut]
+
+
+class OkResponse(BaseModel):
+    ok: bool = True

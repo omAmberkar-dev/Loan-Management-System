@@ -10,6 +10,7 @@ import {
   PiggyBank,
   ReceiptText,
   ScrollText,
+  ShieldCheck,
   TrendingUp,
   Users,
   WalletCards,
@@ -20,6 +21,8 @@ export interface NavItem {
   path: string;
   icon: LucideIcon;
   description: string;
+  /** The grant `[area, action]` a user must hold to see this link. No `needs` means every signed-in user. */
+  needs?: [area: string, action: string];
 }
 
 export interface NavSection {
@@ -40,7 +43,7 @@ export const NAV_SECTIONS: NavSection[] = [
   {
     label: 'Lending',
     items: [
-      { label: 'Customers', path: '/customers', icon: Users, description: 'Customer master and KYC' },
+      { label: 'Customers', path: '/customers', icon: Users, needs: ['customer', 'view'], description: 'Customer master and KYC' },
       { label: 'Sanctions', path: '/sanctions', icon: FileCheck2, description: 'Limits sanctioned to customers' },
       { label: 'Drawdowns', path: '/drawdowns', icon: HandCoins, description: 'Disbursements against a sanction' },
       { label: 'Approvals', path: '/approvals', icon: ClipboardCheck, description: 'Items waiting for a checker' },
@@ -61,6 +64,12 @@ export const NAV_SECTIONS: NavSection[] = [
       { label: 'Statements', path: '/statements', icon: ScrollText, description: 'Loan account statements' },
       { label: 'Reports', path: '/reports', icon: BarChart3, description: 'Days past due, exposure, rate' },
       { label: 'Interest rates', path: '/rates', icon: TrendingUp, description: 'Rate change history' },
+    ],
+  },
+  {
+    label: 'Administration',
+    items: [
+      { label: 'Users & Roles', path: '/admin/users', icon: ShieldCheck, needs: ['users', 'manage'], description: 'Users, roles and grants' },
     ],
   },
   {
