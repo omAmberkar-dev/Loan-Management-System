@@ -11,7 +11,9 @@ from datetime import date, datetime, timedelta, timezone
 
 from app.core import auth_store
 from app.core.config import settings
-from app.utils.errors import ForbiddenError, TooManyAttemptsError, UnauthorizedError
+from app.schemas.auth import CaptchaResponse
+from app.services import captcha_service
+from app.utils.errors import BadRequestError, ForbiddenError, TooManyAttemptsError, UnauthorizedError
 
 MAX_FAILED_ATTEMPTS = 5
 LOCK_MINUTES = 15
@@ -143,3 +145,13 @@ def list_users(actor: dict) -> dict:
         "users": [_public(row) for row in rows],
         "roles": [{"role": r, "label": ROLE_LABELS[r], "grants": g} for r, g in ROLE_GRANTS.items()],
     }
+
+
+def new_captcha() -> CaptchaResponse:
+    return CaptchaResponse(**captcha_service.issue())
+
+
+def check_captcha(captcha_id: str, captcha: str) -> None:
+    """The security code is checked first and is used up whether or not it was right."""
+    if not captcha_service.verify(captcha_id, captcha):
+        raise BadRequestError("The security code is wrong or has expired. Enter the new code.", {"field": "captcha"})

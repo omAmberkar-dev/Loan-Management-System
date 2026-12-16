@@ -40,3 +40,9 @@ class ForbiddenError(ApiError):
 
 class TooManyAttemptsError(ApiError):
     status_code = 429
+
+
+class UpstreamUnavailableError(ApiError):
+    """A service the backend calls (such as FS TPI) did not answer, or answered something unusable."""
+
+    status_code = 502

@@ -4,6 +4,7 @@
  * `gst.<n>` keys point at a GST row.
  */
 import { phoneRuleFor } from '../data/countryCodes.js';
+import { CHECKS, isVerified } from './verificationKeys.js';
 
 export const MANDATORY = 'This field is mandatory';
 
@@ -72,7 +73,8 @@ export function validateField(key, form) {
   return '';
 }
 
-export function validateCustomer(form) {
+/* `services`: the FS TPI checks set up on the server. A set-up check that applies must be verified to continue. */
+export function validateCustomer(form, { services = [] } = {}) {
   const errors = {};
   const keys = [...REQUIRED, ...(form.s_same ? [] : REQUIRED_SECONDARY), ...Object.keys(FORMATS), 'c_mobile1'];
   [...new Set(keys)].forEach((key) => {
@@ -126,6 +128,12 @@ export function validateCustomer(form) {
     });
   }
 
+  const mustVerify = (type, key) => {
+    if (services.includes(type) && !errors[key] && !isVerified(type, form) && String(key === 'gst.0' ? form.gstRows?.[0]?.gstNo : form[key]).trim()) {
+      errors[key] = `The ${CHECKS[type].label} has to be verified to continue.`;
+    }
+  };
+
   const gst = form.gstRows ?? [];
   if (!gst.some((r) => !blank(r.gstNo))) {
     errors['gst.0'] = MANDATORY;
@@ -143,5 +151,8 @@ export function validateCustomer(form) {
       if (!blank(v) && !re.test(v.trim())) errors[`${list}.${i}`] = msg;
     });
   });
+  mustVerify('GSTIN', 'gst.0');
+  if (isIndividual(form.partnerType)) mustVerify('AADHAAR', 'cu_aadhaar');
+  if (udyamApplies(form.cu_msme)) mustVerify('UDYAM', 'cu_udyam');
   return errors;
 }

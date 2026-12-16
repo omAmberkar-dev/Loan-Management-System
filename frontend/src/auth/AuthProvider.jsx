@@ -40,8 +40,8 @@ export default function AuthProvider({ children }) {
     return () => events.forEach((e) => window.removeEventListener(e, onActivity));
   }, [authed]);
 
-  const signIn = useCallback(async (username, password) => {
-    const { user } = await login(username, password);
+  const signIn = useCallback(async (username, password, captchaId, captcha) => {
+    const { user } = await login(username, password, captchaId, captcha);
     setState({ status: 'authed', user, notice: '' });
     return user;
   }, []);

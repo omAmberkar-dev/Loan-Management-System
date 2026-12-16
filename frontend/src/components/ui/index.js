@@ -10,3 +10,4 @@ export { default as Input } from './Input.jsx';
 export { default as EmptyState } from './EmptyState.jsx';
 export { default as StatCard } from './StatCard.jsx';
 export { default as DataTable } from './DataTable.jsx';
+export { default as ThemeToggle } from './ThemeToggle.jsx';

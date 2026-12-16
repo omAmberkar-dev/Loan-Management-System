@@ -1,7 +1,8 @@
 import { Menu } from 'lucide-react';
 import logo from '../../assets/fs-logo.png';
 import { useAuth } from '../../auth/authContext.js';
-import { Badge } from '../ui';
+import SapBridgeChip from '../sap/SapBridgeChip.jsx';
+import { Badge, ThemeToggle } from '../ui';
 import UserMenu from './UserMenu.jsx';
 
 /* The white top bar of every signed-in page, as in the reference UI. */
@@ -23,6 +24,8 @@ export default function Navbar({ onMenuClick }) {
         <span className="border-l border-line pl-3 text-sm font-semibold text-dark-blue">LMS Central</span>
       </div>
       <div className="ml-auto flex items-center gap-3">
+        <SapBridgeChip />
+        <ThemeToggle />
         <div className="hidden text-right leading-tight sm:block">
           <div className="text-sm font-semibold text-ink">{user?.name}</div>
           <div className="text-xs text-ink-secondary">{user?.username}</div>

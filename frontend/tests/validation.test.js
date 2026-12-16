@@ -12,7 +12,7 @@ test('an empty form flags every mandatory field including GST', () => {
 });
 
 test('format rules: PAN, mobile, postal code, email, GSTIN', () => {
-  const e = validateCustomer(validForm({ t_pan: 'ABC', c_mobile1: '1234567890', p_postalCode: '012345', c_email1: 'nope', gstRows: [{ gstNo: 'BAD', gstAddress: '' }] }));
+  const e = validateCustomer(validForm({ t_pan: 'ABC', c_mobile1: '1234567890', p_postalCode: '012345', c_email1: 'nope', gstRows: [{ gstNo: 'BAD' }] }));
   assert.match(e.t_pan, /PAN/);
   assert.match(e.c_mobile1, /10-digit/i);
   assert.match(e.p_postalCode, /6-digit/);
@@ -68,4 +68,40 @@ test('key individuals are required for companies, trusts, partnerships and HUF',
 test('phone number follows the country code rule', () => {
   assert.equal(validateCustomer(validForm({ c_phoneCode: '+44', c_mobile1: '2071234567' })).c_mobile1, undefined);
   assert.ok(validateCustomer(validForm({ c_phoneCode: '+91', c_mobile1: '2071234567' })).c_mobile1);
+});
+
+import { isVerified, keyOf } from '../src/utils/verificationKeys.js';
+
+const ALL = ['GSTIN', 'AADHAAR', 'UDYAM', 'BANK'];
+
+test('a set-up TPI check must be verified to continue; one not set up does not block', () => {
+  assert.equal(validateCustomer(validForm())['gst.0'], undefined);
+  assert.match(validateCustomer(validForm(), { services: ALL })['gst.0'], /GSTIN has to be verified/);
+  const form = validForm();
+  const ok = { ...form, verified: { GSTIN: keyOf('GSTIN', form) } };
+  assert.equal(validateCustomer(ok, { services: ALL })['gst.0'], undefined);
+});
+
+test('a verification is void once the number is edited', () => {
+  const form = validForm();
+  const verified = { ...form, verified: { GSTIN: keyOf('GSTIN', form) } };
+  assert.ok(isVerified('GSTIN', verified));
+  assert.ok(!isVerified('GSTIN', { ...verified, gstRows: [{ gstNo: '27ABCDE1234F1Z6' }] }));
+});
+
+test('Aadhaar is checked for individuals and Udyam when MSME is Registered; a bad format wins over "verify"', () => {
+  const ind = validForm({ partnerType: '1', o_legal: '04', cu_aadhaar: '2345 6789 0123' });
+  assert.match(validateCustomer(ind, { services: ['AADHAAR'] }).cu_aadhaar, /Aadhaar number has to be verified/);
+  assert.equal(validateCustomer({ ...ind, verified: { AADHAAR: keyOf('AADHAAR', ind) } }, { services: ['AADHAAR'] }).cu_aadhaar, undefined);
+  const msme = validForm({ o_legal: '04', cu_msme: 'Registered', cu_udyam: 'UDYAM-MH-12-1234567' });
+  assert.match(validateCustomer(msme, { services: ['UDYAM'] }).cu_udyam, /Udyam registration number has to be verified/);
+  assert.match(validateCustomer(validForm({ partnerType: '1', o_legal: '04', cu_aadhaar: '1234' }), { services: ['AADHAAR'] }).cu_aadhaar, /12-digit/);
+});
+
+test('the bank verification is tied to the account, IFSC and holder together', () => {
+  const form = validForm({ b_account: '123456789012', b_ifsc: 'HDFC0001234', b_holder: 'Test Foods' });
+  const v = { ...form, verified: { BANK: keyOf('BANK', form) } };
+  assert.ok(isVerified('BANK', v));
+  assert.ok(!isVerified('BANK', { ...v, b_ifsc: 'ICIC0001234' }));
+  assert.ok(!isVerified('BANK', { ...v, b_holder: 'Someone Else' }));
 });

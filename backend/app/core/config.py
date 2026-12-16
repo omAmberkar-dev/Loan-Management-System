@@ -35,6 +35,15 @@ class Settings(BaseSettings):
     session_idle_minutes: int = 30
     session_max_hours: int = 8
 
+    # FS TPI identity-verification services, one URL per check (PAN, GSTIN, AADHAAR, UDYAM, BANK). Blank = that check is
+    # not set up, so the screen does not ask for it. Backend only: never sent to the browser.
+    tpi_pan_url: str = ""
+    tpi_gstin_url: str = ""
+    tpi_aadhaar_url: str = ""
+    tpi_udyam_url: str = ""
+    tpi_bank_url: str = ""
+    tpi_timeout_seconds: float = 20
+
     @property
     def is_production(self) -> bool:
         return self.app_env == "production"

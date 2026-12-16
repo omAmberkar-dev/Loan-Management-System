@@ -64,3 +64,34 @@ def test_bridge_with_nobody_connected_is_not_reachable(monkeypatch):
     assert body["mode"] == "bridge"
     assert body["reachable"] is False
     assert "Nobody is connected" in body["reason"]
+
+
+def test_bridge_status_in_direct_mode_says_the_mode_and_nothing_else(monkeypatch):
+    transport = SapTransport(mode="direct", client=httpx.AsyncClient(transport=httpx.MockTransport(
+        lambda r: httpx.Response(200))))
+    configure(monkeypatch, transport)
+
+    body = TestClient(create_app()).get("/api/sap/bridge-status", params={"email": "a@example.com"}).json()
+
+    assert body == {"mode": "direct", "connected": None}
+
+
+def test_bridge_status_says_whether_this_email_is_connected(monkeypatch):
+    registry = BridgeRegistry()
+    transport = SapTransport(mode="bridge", registry=registry)
+    configure(monkeypatch, transport)
+    client = TestClient(create_app())
+
+    assert client.get("/api/sap/bridge-status", params={"email": "a@example.com"}).json() == {
+        "mode": "bridge", "connected": False}
+    assert client.get("/api/sap/bridge-status").json()["connected"] is False
+
+
+def test_bridge_connection_check_asks_about_the_users_own_machine(monkeypatch):
+    transport = SapTransport(mode="bridge", registry=BridgeRegistry())
+    configure(monkeypatch, transport)
+
+    body = TestClient(create_app()).get("/api/sap/connection", headers={"X-Bridge-User": "me@example.com"}).json()
+
+    assert body["reachable"] is False
+    assert "Connect your machine in SAP Bridge" in body["reason"]

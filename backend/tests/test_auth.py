@@ -4,6 +4,7 @@ from fastapi.testclient import TestClient
 from app.core import auth_store
 from app.core.config import settings
 from app.main import create_app
+from app.services import captcha_service
 
 CREDS = {
     "ananya.ops": ("MAKER", "MAKER"),
@@ -18,8 +19,16 @@ def client(tmp_path, monkeypatch):
     return TestClient(create_app())
 
 
-def _login(client, username, password):
-    return client.post("/api/auth/login", json={"username": username, "password": password})
+def _captcha(client):
+    """A security code from the API, plus its answer read from the server's own store (the API never returns it)."""
+    body = client.get("/api/auth/captcha").json()
+    return body["captcha_id"], captcha_service._store[body["captcha_id"]][0]
+
+
+def _login(client, username, password, **overrides):
+    captcha_id, code = _captcha(client)
+    payload = {"username": username, "password": password, "captcha_id": captcha_id, "captcha": code, **overrides}
+    return client.post("/api/auth/login", json=payload)
 
 
 @pytest.mark.parametrize("username,expected", [(u, v[0]) for u, v in CREDS.items()])
@@ -101,3 +110,22 @@ def test_idle_session_expires(client):
     with auth_store.connect() as conn:
         conn.execute("UPDATE sessions SET last_seen='2000-01-01T00:00:00+00:00'")
     assert client.get("/api/auth/me").status_code == 401
+
+
+def test_wrong_security_code_is_refused_before_the_password_is_checked(client):
+    res = _login(client, "ananya.ops", "MAKER", captcha="zzzzz")
+    assert res.status_code == 400
+    assert res.json()["details"] == {"field": "captcha"}
+    assert "set-cookie" not in res.headers
+
+
+def test_security_code_is_case_sensitive_and_used_once(client):
+    captcha_id, code = _captcha(client)
+    body = {"username": "ananya.ops", "password": "MAKER", "captcha_id": captcha_id}
+    assert client.post("/api/auth/login", json={**body, "captcha": code.swapcase()}).status_code == 400
+    assert client.post("/api/auth/login", json={**body, "captcha": code}).status_code == 400  # already used up
+
+
+def test_login_without_a_security_code_is_a_validation_error(client):
+    res = client.post("/api/auth/login", json={"username": "ananya.ops", "password": "MAKER"})
+    assert res.status_code == 422

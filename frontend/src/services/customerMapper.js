@@ -14,10 +14,11 @@ export const emptyForm = () => ({
   c_rm: '', c_telephone: '', c_phoneCode: '+91', c_mobile1: '', c_email1: '', c_emailIntimation: false, c_phones: [], c_emails: [],
   cp_name: '', cp_mobile1: '', cp_email: '', cp_phones: [], cp_emails: [],
   cu_aadhaar: '', cu_dob: '', cu_year: '', cu_msme: '', cu_udyam: '',
-  t_pan: '', t_tan: '', t_lei: '', gstRows: [{ gstNo: '', gstAddress: '' }],
+  t_pan: '', t_tan: '', t_lei: '', gstRows: [{ gstNo: '' }],
   o_coiDate: '', o_doi: '', o_legal: '', o_category: '', o_cin: '', o_regNo: '', o_ucic: '',
   b_account: '', b_bank: '', b_branch: '', b_ifsc: '', b_holder: '',
   people: [],
+  verified: {},
   r_score: '', r_agency: '', sg_list: '', sg_tagging: '', sg_bizType: '', sg_industry: '', sg_classOfAct1: '',
 });
 
@@ -59,10 +60,11 @@ export function formToPayload(f) {
       accountNumber: trim(f.b_account), bankName: trim(f.b_bank), branchName: trim(f.b_branch),
       ifsc: trim(f.b_ifsc).toUpperCase(), accountHolderName: trim(f.b_holder),
     },
+    verification: { ...(f.verified ?? {}) },
     keyIndividuals: (f.people ?? []).map((p) => ({ ...p, pan: trim(p.pan).toUpperCase(), name: trim(p.name), aadhaar: String(p.aadhaar ?? '').replace(/\s/g, ''), mobile: trim(p.mobile) })),
     tax: {
       pan: trim(f.t_pan).toUpperCase(), tan: trim(f.t_tan).toUpperCase(), lei: trim(f.t_lei).toUpperCase(), gstApplicable: true,
-      gstRows: f.gstRows.filter((r) => trim(r.gstNo)).map((r) => ({ gstNo: trim(r.gstNo).toUpperCase(), gstAddress: trim(r.gstAddress) })),
+      gstRows: f.gstRows.filter((r) => trim(r.gstNo)).map((r) => ({ gstNo: trim(r.gstNo).toUpperCase() })),
     },
     other: {
       coiDate: f.o_coiDate, dateOfIncorporation: f.o_doi, cin: registered ? trim(f.o_cin) : '', companyRegNo: registered ? trim(f.o_regNo) : '',
@@ -91,9 +93,10 @@ export function payloadToForm(p) {
     cp_name: cp.contactPerson ?? '', cp_mobile1: cp.mobile1 ?? '', cp_email: cp.emailId ?? '', cp_phones: cp.additionalPhones ?? [], cp_emails: cp.additionalEmails ?? [],
     cu_aadhaar: ci.aadhaar ?? '', cu_dob: ci.dateOfBirth ?? '', cu_year: ci.yearEstablished ?? '', cu_msme: ci.msmeStatus ?? '', cu_udyam: ci.udyamNumber ?? '',
     b_account: bk.accountNumber ?? '', b_bank: bk.bankName ?? '', b_branch: bk.branchName ?? '', b_ifsc: bk.ifsc ?? '', b_holder: bk.accountHolderName ?? '',
+    verified: { ...(p.verification ?? {}) },
     people: (p.keyIndividuals ?? []).map((x) => ({ ...blankPerson(), ...x })),
     t_pan: tx.pan ?? '', t_tan: tx.tan ?? '', t_lei: tx.lei ?? '',
-    gstRows: tx.gstRows?.length ? tx.gstRows.map((r) => ({ gstNo: r.gstNo ?? '', gstAddress: r.gstAddress ?? '' })) : e.gstRows,
+    gstRows: tx.gstRows?.length ? tx.gstRows.map((r) => ({ gstNo: r.gstNo ?? '' })) : e.gstRows,
     o_coiDate: ot.coiDate ?? '', o_doi: ot.dateOfIncorporation ?? '', o_legal: ot.legalConstitution ?? '', o_category: ot.businessCategory ?? '',
     o_cin: ot.cin ?? '', o_regNo: ot.companyRegNo ?? '', o_ucic: ot.ucic ?? '',
     r_score: rt.ratingScore ?? '', r_agency: rt.ratingAgency ?? '',

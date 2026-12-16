@@ -4,7 +4,7 @@ import base64
 
 from app.core.config import settings
 from app.integrations.sap.transport import SapUnreachable, get_transport
-from app.schemas.sap import SapConnectionResponse
+from app.schemas.sap import BridgeStatusResponse, SapConnectionResponse
 
 PROBE_TIMEOUT_S = 5.0
 
@@ -14,12 +14,22 @@ def _basic_auth_header() -> dict[str, str]:
     return {"Authorization": f"Basic {token}", "Accept": "application/json"}
 
 
-async def get_connection_status() -> SapConnectionResponse:
+def get_bridge_status(email: str) -> BridgeStatusResponse:
+    """What the browser's SAP Bridge chip needs: the mode, and in bridge mode whether this email's machine is connected.
+    Answers yes or no only, never who else is connected. Makes no SAP call."""
+    transport = get_transport()
+    if transport.mode != "bridge":
+        return BridgeStatusResponse(mode=transport.mode)
+    return BridgeStatusResponse(mode=transport.mode, connected=transport.registry.is_connected(email))
+
+
+async def get_connection_status(user_email: str | None = None) -> SapConnectionResponse:
+    """In bridge mode, `user_email` (the browser's X-Bridge-User) asks about that user's own machine."""
     transport = get_transport()
 
     if transport.mode == "bridge":
         try:
-            transport.registry.route_for(None, pinned=transport.bridge_user)
+            transport.registry.route_for(user_email, pinned=transport.bridge_user)
         except SapUnreachable as err:
             return SapConnectionResponse(mode=transport.mode, reachable=False, reason=err.reason)
         return SapConnectionResponse(mode=transport.mode, reachable=True)
