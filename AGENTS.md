@@ -1,8 +1,8 @@
 # AGENTS.md
 
-Rules for any AI agent working in this repository. Read this file and `ARCHITECTURE.md` before changing code.
+Rules for any AI agent working in this repository. Read this file and `.docs/specs/ARCHITECTURE.md` before changing code.
 
-## 1. Stay scoped to the issue
+## Stay scoped to the issue
 
 - Change only the files the task needs. Name the files you expect to touch before editing, if the task is not already specific about them.
 - Do not refactor, rename, reformat or "tidy" code outside the task. Note unrelated problems in your final message instead.
@@ -11,16 +11,27 @@ Rules for any AI agent working in this repository. Read this file and `ARCHITECT
 - Do not add dependencies unless the task needs them. State each new dependency and why.
 - One task, one change set. Do not bundle unrelated fixes.
 
-## 2. Respect the architecture
+## Respect the architecture
 
 - Call path is fixed: frontend → backend → SAP. Screens never call SAP or the backend directly; they go through `frontend/src/services/`, which go through `utils/apiClient.js`.
 - Backend layers: route → controller → service. Controllers do not call SAP. Services do not store data.
 - The backend stores no business data and no business cache. Do not add a database, file store, or local cache for business records.
 - Business rules (status transitions, maker-checker, drawing power, interest, charges, allocation, posting) belong in SAP. Do not reimplement them in React or FastAPI. If a task seems to need a rule in the frontend or backend, stop and ask.
 - Use the design tokens in `frontend/src/index.css`. Do not hard-code colours, radii or sizes that the tokens already define.
-- Follow the SAP conventions in `ARCHITECTURE.md` section 5 for any SAP object: `MANDT` first, audit fields last, `ZFS_WEB_` prefix.
+- Follow the SAP conventions in `.docs/specs/ARCHITECTURE.md`.
+- Model schema, statuses and rules conceptually, by name and meaning. Never refer to a spreadsheet, workbook, tab, row, column or file ID in code, tests, comments, configuration or documentation. The one exception is the initial reference link in `.docs/specs/DDIC_SPEC.md`.
+- Before creating or changing any SAP DDIC object (table, structure, data element, domain), read `.docs/specs/DDIC_SPEC.md`. For how the loan entities relate to each other, read `.docs/design/LOANS_DATA_MODEL.md`.
 
-## 3. Where code goes
+## Where documentation goes
+
+All generated documentation must be stored within the '.docs' directory.
+Generated documentation cn be classified as one of two types:
+1. Agent Instructions: Must be stored in ".docs/specs/*.md". Agent instructions are anything that must be used by future agents when building/fixing.
+2. Design Document: Must be stored in ".docs/design/*.md".
+3. Decisions Log: Must be stored in ".docs/decisions/*.md".
+
+
+## Where code goes
 
 | Need | Put it in |
 | --- | --- |
@@ -31,32 +42,36 @@ Rules for any AI agent working in this repository. Read this file and `ARCHITECT
 | New backend endpoint | `backend/app/api/routes/<area>.py` (router), `app/controllers/<area>_controller.py`, `app/services/<area>_service.py`, `app/schemas/<area>.py` (models). Include the router in `app/api/router.py`. Add a test in `backend/tests/` |
 | Error type | `backend/app/utils/errors.py` |
 
-## 4. Verify before you report
+## Verify before you report
 
 - Frontend change: `npm --prefix frontend run build` must pass. Run `npm run lint` when you touch JS.
 - Backend change: `npm test` (pytest) must pass. Add or update a test for the changed route, including a bad input where relevant. Then `npm run backend` and call the route, or use `/docs`.
 - Full run: `npm run dev` from the root starts both apps.
 - If you cannot run a check, say so. Do not claim it passed.
 
-## 5. Git
+## Git
 
 - Commit only when the user asks. Use a short message that says what changed and why.
 - Do not push unless the user asks.
-- Do not commit `.env` files, `node_modules`, `dist`, or the three old architecture drafts unless the user asks.
+- Never commit `.env` files, `node_modules`, `dist`.
 - Do not rewrite history, force-push, or change branches without asking.
 
-## 6. Agents and subagents
+## Agents and subagents
 
 - Do not spawn subagents unless the user asks. If you think one would help, ask first, and propose the model and reasoning level.
 
-## 7. Asking the user
+## Asking the user
 
 - Do not ask questions in the middle of a paragraph. Put questions at the end of the message, in a Question & Answer list with recommended options and an "Other" choice.
 - Highlight key decisions you made at the end.
 - End each reply with: decisions made, files changed, checks run and their result, and anything waiting on the user.
 
-## 8. Out of scope
+## Out of scope
 
 - Do not create or change anything in SAP, the Azure configuration database, or the environment's secrets.
 - Do not handle real credentials, customer PAN or Aadhaar, or bank data in code, tests, fixtures, or logs.
 - Do not add a customer-facing portal or mobile app. Both are out of scope for this release.
+
+## Local Hosting Guide (Development)
+
+Always ensure the repository can be hosted on the Local Network via 0.0.0.0 . So cookies, CORS, everything must be modelled to allow open network hosting. This should be toggleable from the .env file, by setting the host.
