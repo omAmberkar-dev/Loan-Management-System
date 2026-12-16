@@ -20,9 +20,9 @@ Route `/login`, outside the signed-in layout. Layout and wording follow the LAS 
 ## Sign-in
 
 - `POST /api/auth/login` takes `username`, `password`, `captcha_id`, `captcha`. A wrong user or password returns the same message, so it does not say which was wrong. The security code is checked first.
-- Users and sessions are kept in the backend's local sign-in store (`backend/app/core/auth_store.py`, SQLite). It holds users and sessions only, never business data. Passwords are stored hashed.
+- There is no database. The demo build has one user in code (`demo` / `demo`, Admin role; `DEMO_USER` in `backend/app/services/auth_service.py`). The session is a signed token in the cookie, so the server stores nothing. Failed-attempt counts are kept in memory only. Set `SESSION_SECRET` to keep sessions across restarts. SAP sign-in replaces all of this later.
 - The session is an HttpOnly cookie. The browser keeps no user object. `GET /api/auth/me` says who is signed in, `POST /api/auth/logout` ends the session, and `GET /api/users` lists users and roles for an admin.
-- A session ends after 30 idle minutes or 8 hours in total (`session_idle_minutes`, `session_max_hours`). While the person is active the page asks `/auth/me` about once a minute, which keeps the idle timer alive, and it shows the sign-in page with a notice as soon as the server ends the session.
+- A session ends after 8 hours in total (`session_max_hours`) or when the cookie is cleared. There is no idle timer, because the server keeps no session record. The page still asks `/auth/me` about once a minute and shows the sign-in page with a notice as soon as the server ends the session.
 - Each user has a role and a list of grants (`area:action`, `*` matches anything). The sign-in answer carries them. `frontend/src/auth/permissions.js` only decides what the UI shows. It is not security: the backend and SAP do the real check.
 - `AuthProvider` owns the session, `RequireAuth` sends signed-out visitors to `/login` and back, and `RequireGrant` guards a page that needs one grant. Sidebar links carry a `needs` grant and are hidden without it.
 - Still to come: sign-in against the SAP user table, sign-in attempt limits and lock-out.

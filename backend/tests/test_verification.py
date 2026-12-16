@@ -6,7 +6,7 @@ from fastapi.testclient import TestClient
 from app.core.config import settings
 from app.integrations.tpi import client as tpi
 from app.main import create_app
-from app.services import captcha_service, verification_service as vs
+from app.services import auth_service, captcha_service, verification_service as vs
 
 GSTIN = "27ABCDE1234F1Z5"
 PAN = "ABCDE1234F"
@@ -14,14 +14,14 @@ UDYAM = "UDYAM-MH-12-1234567"
 
 
 @pytest.fixture()
-def api(tmp_path, monkeypatch):
-    monkeypatch.setattr(settings, "auth_db_path", str(tmp_path / "auth.db"))
+def api(monkeypatch):
+    auth_service._failures.clear()
     monkeypatch.setattr(tpi, "available", lambda: ["PAN", "GSTIN", "AADHAAR", "UDYAM", "BANK"])
     monkeypatch.setattr(vs.client, "available", lambda: ["PAN", "GSTIN", "AADHAAR", "UDYAM", "BANK"])
     return TestClient(create_app())
 
 
-def sign_in(api, user="ananya.ops", password="MAKER"):
+def sign_in(api, user="demo", password="demo"):
     body = api.get("/api/auth/captcha").json()
     code = captcha_service._store[body["captcha_id"]][0]
     payload = {"username": user, "password": password, "captcha_id": body["captcha_id"], "captcha": code}
@@ -38,8 +38,9 @@ def test_verify_needs_a_session(api):
     assert api.post("/api/verification", json={"type": "GSTIN", "value": GSTIN}).status_code == 401
 
 
-def test_checker_cannot_verify(api):
-    sign_in(api, "vikram.fin", "CHECKER")
+def test_a_user_without_maker_rights_cannot_verify(api, monkeypatch):
+    monkeypatch.setitem(auth_service.ROLE_GRANTS, "ADMIN", auth_service.ROLE_GRANTS["CHECKER"])  # the demo user, as a checker
+    sign_in(api)
     assert api.post("/api/verification", json={"type": "GSTIN", "value": GSTIN}).status_code == 403
 
 

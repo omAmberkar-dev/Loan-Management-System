@@ -1,7 +1,7 @@
 // The customer onboarding data: the flat form, the nested record that is saved (and later sent to SAP), and the workflow.
 
 /** The FS TPI identity checks the form can run. */
-export type VerificationType = 'GSTIN' | 'AADHAAR' | 'UDYAM' | 'BANK';
+export type VerificationType = 'GSTIN' | 'PAN' | 'AADHAAR' | 'UDYAM' | 'BANK';
 
 export interface KeyIndividual {
   pan: string;
@@ -213,6 +213,9 @@ export interface VerificationResult {
   verified: boolean;
   message: string;
   fill?: Record<string, string>;
-  hidden?: boolean;
-  masked?: boolean;
+  hidden?: string[];
+  masked?: Record<string, string>;
+  /** A GSTIN's PAN is checked on its own: whether it is on the PAN records, and why not. */
+  panVerified?: boolean;
+  panMessage?: string;
 }

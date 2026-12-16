@@ -30,11 +30,9 @@ class Settings(BaseSettings):
     sap_timeout_seconds: float = 30
     sap_verify_ssl: bool = True
 
-    # Local sign-in store (SQLite). Holds users and sessions only, never business data.
-    auth_db_path: str = str(Path(__file__).resolve().parents[2] / "data" / "auth.db")
-    # Seeds the three prototype accounts when missing. Switched off in production.
-    seed_demo_users: bool = True
-    session_idle_minutes: int = 30
+    # Demo sign-in: one user in code (app/services/auth_service.py), sessions are signed cookies, nothing is stored.
+    # Set SESSION_SECRET to keep sessions across restarts.
+    session_secret: SecretStr = SecretStr("")
     session_max_hours: int = 8
 
     # FS TPI identity-verification services, one URL per check (PAN, GSTIN, AADHAAR, UDYAM, BANK). Blank = that check is

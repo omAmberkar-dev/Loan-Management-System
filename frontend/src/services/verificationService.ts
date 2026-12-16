@@ -11,6 +11,10 @@ export interface VerificationContext {
   pan?: string;
   ifsc?: string;
   accountHolderName?: string;
+  /** A bank account asked for by its number alone: the server fills the rest if the account is under the customer's own PAN. */
+  lookup?: string;
+  /** An Aadhaar check compares the date of birth with the record. */
+  dateOfBirth?: string;
 }
 
 /* One check: { verified, message, fill?, hidden?, masked? }. UDYAM and BANK answer { verified, message } only. */
