@@ -3,7 +3,7 @@ import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 
 // Dev server proxies /api to the FastAPI backend so the browser never needs CORS.
-const BACKEND_URL = process.env.VITE_BACKEND_URL || 'http://localhost:5000';
+const BACKEND_URL = process.env.VITE_BACKEND_URL || 'http://localhost:5055';
 
 export default defineConfig({
   plugins: [react(), tailwindcss()],

@@ -1,0 +1,134 @@
+import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { ArrowRight, Eye, EyeOff } from 'lucide-react';
+import AuthEmblem from '../components/auth/AuthEmblem.jsx';
+import Captcha from '../components/auth/Captcha.jsx';
+import LoginIntro from '../components/auth/LoginIntro.jsx';
+import SapBridgeChip from '../components/sap/SapBridgeChip.jsx';
+import SapStatusNotice from '../components/sap/SapStatusNotice.jsx';
+import { Button, Input, ThemeToggle } from '../components/ui';
+import { login } from '../services/authService.js';
+import { setUser } from '../utils/session.js';
+
+// Demo entry values, pre-filled until SAP sign-in is built (see backend/app/services/auth_service.py).
+const DEMO_USERNAME = 'admin';
+const DEMO_PASSWORD = 'Admin@123';
+
+export default function LoginPage() {
+  const navigate = useNavigate();
+  const [username, setUsername] = useState(DEMO_USERNAME);
+  const [password, setPassword] = useState(DEMO_PASSWORD);
+  const [showPassword, setShowPassword] = useState(false);
+  const [captchaId, setCaptchaId] = useState('');
+  const [captchaInput, setCaptchaInput] = useState('');
+  const [captchaRefresh, setCaptchaRefresh] = useState(0);
+  const [errors, setErrors] = useState({});
+  const [message, setMessage] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+
+  function validate() {
+    const next = {};
+    if (!username.trim()) next.username = 'Enter your user id.';
+    if (!password) next.password = 'Enter your password.';
+    if (!captchaInput) next.captcha = 'Enter the security code.';
+    return next;
+  }
+
+  async function handleSubmit(event) {
+    event.preventDefault();
+    const found = validate();
+    setErrors(found);
+    setMessage('');
+    if (Object.keys(found).length > 0) return;
+
+    setSubmitting(true);
+    try {
+      const { user } = await login(username.trim(), password, captchaId, captchaInput);
+      setUser(user);
+      navigate('/', { replace: true });
+    } catch (err) {
+      // A sign-in attempt uses the security code up, so a new one is loaded either way.
+      setCaptchaRefresh((n) => n + 1);
+      if (err.details?.details?.field === 'captcha') setErrors({ captcha: err.message });
+      else setMessage(err.message || 'Unable to sign in. Please try again.');
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  return (
+    <main className="grid min-h-full gap-5 bg-canvas p-5 lg:h-screen lg:grid-cols-[minmax(0,1fr)_400px] lg:grid-rows-[minmax(0,1fr)] lg:overflow-hidden">
+      <div className="fixed right-4 top-4 z-50 flex items-center gap-2">
+        <SapBridgeChip />
+        <ThemeToggle />
+      </div>
+      <LoginIntro />
+
+      <section className="flex min-h-0 flex-col items-center justify-center gap-4 lg:overflow-y-auto lg:pr-4">
+        <SapStatusNotice />
+        <div className="w-full max-w-sm rounded-xl border border-line bg-surface p-6 shadow-dialog">
+          <AuthEmblem />
+          <h2 className="mt-3 text-center text-xl font-bold text-ink">Welcome</h2>
+          <p className="mt-1 border-b border-divider pb-4 text-center text-sm text-ink-secondary">
+            Sign in to continue to LMS.
+          </p>
+
+          <form className="mt-4 flex flex-col gap-4" onSubmit={handleSubmit} noValidate>
+            <Input
+              id="username"
+              label="Username"
+              required
+              autoComplete="username"
+              value={username}
+              onChange={(event) => setUsername(event.target.value)}
+              error={errors.username}
+            />
+
+            <div className="flex items-end gap-2">
+              <Input
+                id="password"
+                label="Password"
+                required
+                type={showPassword ? 'text' : 'password'}
+                autoComplete="current-password"
+                placeholder="Enter your password"
+                value={password}
+                onChange={(event) => setPassword(event.target.value)}
+                error={errors.password}
+                className="flex-1"
+              />
+              <Button
+                variant="secondary"
+                className="shrink-0 px-2.5"
+                aria-label={showPassword ? 'Hide password' : 'Show password'}
+                onClick={() => setShowPassword((shown) => !shown)}
+              >
+                {showPassword ? <EyeOff size={16} aria-hidden="true" /> : <Eye size={16} aria-hidden="true" />}
+              </Button>
+            </div>
+
+            <Captcha
+              value={captchaInput}
+              onChange={setCaptchaInput}
+              onLoaded={setCaptchaId}
+              refreshSignal={captchaRefresh}
+              error={errors.captcha}
+            />
+
+            {message && (
+              <p role="alert" className="rounded-sm border border-error-border bg-error-soft px-3 py-2 text-sm text-error">
+                {message}
+              </p>
+            )}
+
+            <Button type="submit" variant="secondary" disabled={submitting} className="w-full">
+              {submitting ? 'Signing in…' : 'Sign in'}
+              {!submitting && <ArrowRight size={14} aria-hidden="true" />}
+            </Button>
+          </form>
+        </div>
+        <p className="text-xs text-ink-tertiary">Fourth Signal · LMS</p>
+      </section>
+    </main>
+  );
+}

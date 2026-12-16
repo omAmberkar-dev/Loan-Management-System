@@ -82,6 +82,56 @@
   --shadow-dialog: 0 12px 32px rgb(34 53 76 / 0.18);
 }
 
+/*
+ * Night theme: the same token names with dark values, switched by data-theme="dark" on <html>
+ * (utils/theme.js). Values follow the reference UI's night palette. Primary is one mid blue that has to
+ * read both as a fill under white text and as link text on the dark surface.
+ */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+
+  --color-primary: #3584e0;
+  --color-primary-hover: #2d78d0;
+  --color-primary-active: #2a6cbf;
+  --color-primary-soft: #17304a;
+  --color-primary-soft-border: #2f6ea8;
+  --color-dark-blue: #bcdcfa;
+  --color-bright-blue: #7cc0f8;
+
+  --color-canvas: #0d1724;
+  --color-surface: #14212f;
+  --color-surface-subtle: #18222d;
+  --color-surface-head: #1b2633;
+  --color-surface-readonly: #1f2a37;
+  --color-surface-hover: #1a2531;
+
+  --color-line: #2d3a48;
+  --color-line-strong: #3c4b5c;
+  --color-divider: #26323f;
+
+  --color-ink: #e6eef8;
+  --color-ink-secondary: #a9c2dd;
+  --color-ink-tertiary: #8da9c6;
+  --color-ink-disabled: #5f7791;
+
+  --color-success: #3fb871;
+  --color-success-soft: #15301f;
+  --color-success-border: #24543a;
+  --color-warning: #f0b829;
+  --color-warning-soft: #30280f;
+  --color-warning-border: #5a4a17;
+  --color-error: #e46060;
+  --color-error-fill: #b83c3c;
+  --color-error-soft: #331a1a;
+  --color-error-border: #6b2f2f;
+  --color-neutral: #8a94a6;
+  --color-neutral-soft: #1f2a37;
+  --color-neutral-border: #3c4b5c;
+
+  --shadow-card: 0 1px 2px rgb(0 0 0 / 0.3);
+  --shadow-dialog: 0 12px 32px rgb(0 0 0 / 0.5);
+}
+
 @layer base {
   html,
   body,
