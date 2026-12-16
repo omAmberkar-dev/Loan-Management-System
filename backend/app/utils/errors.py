@@ -20,6 +20,12 @@ class NotFoundError(ApiError):
     status_code = 404
 
 
+class UnauthorizedError(ApiError):
+    """Wrong or missing sign-in details."""
+
+    status_code = 401
+
+
 class ConflictError(ApiError):
     """Optimistic-lock or duplicate conflicts (used once business writes exist)."""
 
