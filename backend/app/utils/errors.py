@@ -24,3 +24,19 @@ class ConflictError(ApiError):
     """Optimistic-lock or duplicate conflicts (used once business writes exist)."""
 
     status_code = 409
+
+
+class UnauthorizedError(ApiError):
+    """No valid session, or wrong credentials."""
+
+    status_code = 401
+
+
+class ForbiddenError(ApiError):
+    """Signed in, but not allowed to do this."""
+
+    status_code = 403
+
+
+class TooManyAttemptsError(ApiError):
+    status_code = 429

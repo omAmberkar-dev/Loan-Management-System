@@ -1,11 +1,18 @@
 import { NavLink } from 'react-router-dom';
 import { NAV_SECTIONS } from './navigation.js';
+import { useAuth } from '../../auth/authContext.js';
+import { can } from '../../auth/permissions.js';
 
 /*
  * Sidebar: grouped sections, the active page marked with a blue tint.
  * On phones it slides in over the page (open prop, closed by onClose).
  */
 export default function Sidebar({ open, onClose }) {
+  const { user } = useAuth();
+  const sections = NAV_SECTIONS.map((s) => ({
+    ...s,
+    items: s.items.filter((i) => !i.needs || can(user, ...i.needs)),
+  })).filter((s) => s.items.length > 0);
   return (
     <>
       {open && (
@@ -23,7 +30,7 @@ export default function Sidebar({ open, onClose }) {
           open ? 'translate-x-0' : '-translate-x-full',
         ].join(' ')}
       >
-        {NAV_SECTIONS.map((section) => (
+        {sections.map((section) => (
           <div key={section.label} className="mb-4">
             <p className="px-3 pb-1 pt-2 text-xs font-semibold uppercase tracking-wide text-ink-tertiary">
               {section.label}
