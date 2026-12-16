@@ -12,7 +12,7 @@ This file records decisions the product owner has confirmed. It is not a guess a
 - Agents propose schema changes and the product owner confirms them. Do not treat an unconfirmed proposal as a decision.
 - Model the schema conceptually: tables, fields, data elements, statuses and their meaning. Apart from that one link, code, tests, comments, configuration and documentation never refer to a spreadsheet, workbook, tab, row, column, cell or file ID as the place a rule or a field comes from. Name the concept (`T021.STATUS`, the `Remarks` element) and state the rule.
 - The design is consistent in naming and types before anything is created in SAP.
-- Creating anything in SAP is out of scope for agents under the "Out of scope" section of `AGENTS.md`. It needs the product owner to lift that rule explicitly for the task.
+- Creating anything in SAP is out of scope for agents under the "Out of scope" section of `AGENTS.md`. It needs the product owner to lift that rule explicitly for the task. Package, transport and creation steps are in `.docs/specs/SAP_OBJECT_CREATION.md`.
 - Legacy objects are ignored. Do not reuse `ZDE_LAS_*`, `ZDT_LAS_*`, `ZFS_LMSDEMO_*`, `ZAPPR_REMARKS`, `/ACCGO/E_REMARKS` or the `ZFS_LAS_WEB_*` tables. The legacy source recorded against a field is for traceability only. New objects are created instead.
 
 ## 2. Naming
