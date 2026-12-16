@@ -149,7 +149,7 @@ Property names are PascalCase business names, not table field names: `SanctionId
 
 ## 10. Build order
 
-1. `MASTER` (`T005`, `T006`, `T007`) and `ACCESS` (`T001` to `T004`), **read-only**. These tables have no open schema points. The first build has base views only. Projections and behaviours come with the first write. `DropdownValues` waits for the `T038` code type.
+1. `MASTER` (`T005`, `T006`, `T007`) and `ACCESS` (`T001` to `T004`), **read-only**. These tables have no open schema points. The first build has base views only. Projections and behaviours come with the first write. `DropdownValues` waits for the `T038` code type. **State:** created in SAP on 2026-12-16, not yet activated or published.
 2. `ACCESS` sign-in and maintenance. Waits for the actor class, because an unprotected write here could grant roles.
 3. `CUSTOMER`. First write and workflow. Waits for the transition data and the `T023` key.
 4. `WORKFLOW`: pushbacks, documents, worklist.
