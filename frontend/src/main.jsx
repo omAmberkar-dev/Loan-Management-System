@@ -5,6 +5,10 @@ import { BrowserRouter } from 'react-router-dom';
 import '@fontsource-variable/space-grotesk';
 import App from './App.jsx';
 import './index.css';
+import { applyTheme, getTheme } from './utils/theme.js';
+
+// Before the first render, so a night-theme user never sees a flash of the day theme.
+applyTheme(getTheme());
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>

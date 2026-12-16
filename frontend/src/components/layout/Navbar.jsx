@@ -1,5 +1,7 @@
 import { Menu } from 'lucide-react';
 import logo from '../../assets/fs-logo.png';
+import SapBridgeChip from '../sap/SapBridgeChip.jsx';
+import { ThemeToggle } from '../ui';
 import UserMenu from './UserMenu.jsx';
 
 /* The white top bar of every signed-in page, as in the reference UI. */
@@ -21,6 +23,8 @@ export default function Navbar({ onMenuClick }) {
         </span>
       </div>
       <div className="ml-auto flex items-center gap-3">
+        <SapBridgeChip />
+        <ThemeToggle />
         <UserMenu />
       </div>
     </header>

@@ -2,7 +2,7 @@
  * Input: one labelled text field, as in the reference UI. Shows an error line under the field when `error` is set.
  * Pass `id` so the label is linked to the field.
  */
-export default function Input({ label, id, error, className = '', ...props }) {
+export default function Input({ label, id, error, required, className = '', ...props }) {
   const errorId = error && id ? `${id}-error` : undefined;
 
   return (
@@ -10,10 +10,12 @@ export default function Input({ label, id, error, className = '', ...props }) {
       {label && (
         <label htmlFor={id} className="text-sm font-medium text-ink-secondary">
           {label}
+          {required && <span className="text-error"> *</span>}
         </label>
       )}
       <input
         id={id}
+        required={required}
         aria-invalid={error ? true : undefined}
         aria-describedby={errorId}
         className={[

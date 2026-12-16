@@ -6,15 +6,25 @@ config (env) then, and are removed from code.
 
 import hmac
 
-from app.schemas.auth import AuthUser
-from app.utils.errors import UnauthorizedError
+from app.schemas.auth import AuthUser, CaptchaResponse
+from app.services import captcha_service
+from app.utils.errors import BadRequestError, UnauthorizedError
 
 DEMO_USERNAME = "admin"
 DEMO_PASSWORD = "Admin@123"
 DEMO_USER = AuthUser(username=DEMO_USERNAME, name="Demo Administrator", roles=["ADMIN"])
 
 
-def authenticate(username: str, password: str) -> AuthUser:
+def new_captcha() -> CaptchaResponse:
+    return CaptchaResponse(**captcha_service.issue())
+
+
+def authenticate(username: str, password: str, captcha_id: str, captcha: str) -> AuthUser:
+    # The security code is checked first and is used up whether or not it was right.
+    if not captcha_service.verify(captcha_id, captcha):
+        raise BadRequestError(
+            "The security code is wrong or has expired. Enter the new code.", {"field": "captcha"}
+        )
     # compare_digest keeps the answer time the same whether or not the username is right.
     name_ok = hmac.compare_digest(username.strip().encode(), DEMO_USERNAME.encode())
     password_ok = hmac.compare_digest(password.encode(), DEMO_PASSWORD.encode())
