@@ -15,8 +15,8 @@ The route map of the signed-in app, taken from the stage flow in `.docs/specs/AR
 | Route | Page | Stage | Layout | Notes |
 | --- | --- | --- | --- | --- |
 | `/` | `Dashboard` | n/a | custom | KPI cards show a dash until SAP supplies figures. Backend status badge. |
-| `/customers` | `CustomersPage` | 1 | custom (JavaScript) | The real customer onboarding screen, behind the `customer:view` grant |
-| `/admin/users` | `UsersPage` | n/a | custom (JavaScript) | Users and roles, behind the `users:manage` grant |
+| `/customers` | `Customers` | 1 | custom | The real customer onboarding screen, behind the `customer:view` grant |
+| `/admin/users` | `Users` | n/a | custom | Users and roles, behind the `users:manage` grant |
 | `/sanctions` | `Sanctions` | 2 | `ListScreen` | New sanction (disabled) |
 | `/drawdowns` | `Drawdowns` | 4 | `ListScreen` | New drawdown (disabled) |
 | `/approvals` | `Approvals` | 3, 5, 8 | `ListScreen` | One queue for the approval stages |

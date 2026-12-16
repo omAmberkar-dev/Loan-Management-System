@@ -58,3 +58,5 @@ export interface ApiErrorBody {
   message?: string;
   details?: { field?: string; code?: string; [key: string]: unknown } | null;
 }
+
+export * from './customer';

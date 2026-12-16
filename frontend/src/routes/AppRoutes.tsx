@@ -3,7 +3,7 @@ import { RequireAuth, RequireGrant } from '../auth/RequireAuth';
 import MainLayout from '../components/MainLayout';
 import Approvals from '../pages/Approvals';
 import Charges from '../pages/Charges';
-import CustomersPage from '../pages/CustomersPage.jsx';
+import Customers from '../pages/Customers';
 import Dashboard from '../pages/Dashboard';
 import Drawdowns from '../pages/Drawdowns';
 import Invoices from '../pages/Invoices';
@@ -17,7 +17,7 @@ import Reports from '../pages/Reports';
 import Sanctions from '../pages/Sanctions';
 import Statements from '../pages/Statements';
 import UiKit from '../pages/UiKit';
-import UsersPage from '../pages/UsersPage.jsx';
+import Users from '../pages/Users';
 
 // Add new pages here: one <Route> per screen, inside the signed-in layout.
 // Pages that need no sign-in, such as /login, sit outside it. A page that needs one grant is wrapped in RequireGrant.
@@ -32,7 +32,7 @@ export default function AppRoutes() {
             path="/customers"
             element={
               <RequireGrant area="customer" action="view">
-                <CustomersPage />
+                <Customers />
               </RequireGrant>
             }
           />
@@ -50,7 +50,7 @@ export default function AppRoutes() {
             path="/admin/users"
             element={
               <RequireGrant area="users" action="manage">
-                <UsersPage />
+                <Users />
               </RequireGrant>
             }
           />

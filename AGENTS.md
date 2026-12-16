@@ -45,7 +45,7 @@ Generated documentation cn be classified as one of two types:
 
 ## Verify before you report
 
-- Frontend change: `npm --prefix frontend run build` must pass. Run `npm run lint` when you touch JS.
+- Frontend change: `npm --prefix frontend run build` must pass (it typechecks first). Run `npm run lint` when you touch frontend code, and `npm --prefix frontend test` when you touch services, utils or validation.
 - Backend change: `npm test` (pytest) must pass. Add or update a test for the changed route, including a bad input where relevant. Then `npm run backend` and call the route, or use `/docs`.
 - Full run: `npm run dev` from the root starts both apps.
 - If you cannot run a check, say so. Do not claim it passed.

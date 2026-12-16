@@ -12,7 +12,7 @@ export class ApiError extends Error {
   status: number;
   details: ApiErrorBody | null;
 
-  constructor(message: string, status: number, details: ApiErrorBody | null) {
+  constructor(message: string, status: number, details: ApiErrorBody | null = null) {
     super(message);
     this.name = 'ApiError';
     this.status = status;
