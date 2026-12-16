@@ -14,6 +14,8 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
     client_origin: str = "http://localhost:5173"
+    # 127.0.0.1 = this machine only. 0.0.0.0 = open to the local network (also read by the Vite dev server).
+    app_host: str = "127.0.0.1"
     app_env: str = "development"
     log_level: str = "INFO"
 
@@ -45,6 +47,10 @@ class Settings(BaseSettings):
     tpi_udyam_url: str = ""
     tpi_bank_url: str = ""
     tpi_timeout_seconds: float = 20
+
+    @property
+    def is_open_network(self) -> bool:
+        return self.app_host.strip() == "0.0.0.0"
 
     @property
     def is_production(self) -> bool:
