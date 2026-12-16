@@ -5,6 +5,7 @@ Import `settings` everywhere instead of reading os.environ directly.
 
 from functools import lru_cache
 
+from pydantic import SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -14,6 +15,17 @@ class Settings(BaseSettings):
     client_origin: str = "http://localhost:5173"
     app_env: str = "development"
     log_level: str = "INFO"
+
+    # How the backend reaches SAP: direct | relay | bridge (see app/integrations/sap/transport.py)
+    sap_connection_mode: str = "direct"
+    sap_base_url: str = ""
+    sap_relay_url: str = ""
+    sap_bridge_user: str = ""
+    sap_username: str = ""
+    sap_password: SecretStr = SecretStr("")
+    sap_client: str = "100"
+    sap_timeout_seconds: float = 30
+    sap_verify_ssl: bool = True
 
     @property
     def is_production(self) -> bool:
