@@ -37,8 +37,8 @@ Frontend (React + Vite + Tailwind)     pages, components, services, utils
    │  HTTPS / JSON, base path /api
 Backend (Python + FastAPI, BFF)        routers → controllers → services → SAP client
    │  OData V4 over HTTPS, service user (see open point 2)
-SAP  package ZFS_LMSW               tables ZFS_LMSW_T###, OData ZAPI_FS_WEB_*_O4,
-                                       classes ZCL_FS_WEB_WF / _POST / _RULES, SAP DMS
+SAP  package ZFS_LMSW               tables ZFS_LMSW_T###, OData ZFS_LMSW_SB_*_O4,
+                                       classes ZCL_FS_LMSW_WF / _POST / _RULES, SAP DMS
 ```
 
 | Layer | Responsibility | Must not |
@@ -353,7 +353,7 @@ Customer-portal path (planned): the customer `SUBMIT`s to `CUST_SUBMITTED`. The 
 
 Pushbacks are recorded in `T037` (date, time, user, role, outcome and remark per process, base key and sub key), with `TURN_COUNT` as the round. `T024` uses the same element to keep one document version per round. The customer master holds no round counter and no submit or return timestamps. Status history is planned in `T051`.
 
-`ZCL_FS_WEB_WF` checks on every action: role, maker is not checker for checker actions, mandatory remark, and writes one history row. Optimistic locking with a `VERSION` field is not in the schema yet (open point 12).
+`ZCL_FS_LMSW_WF` checks on every action: role, maker is not checker for checker actions, mandatory remark, and writes one history row. Optimistic locking with a `VERSION` field is not in the schema yet (open point 12).
 
 Every client receives the same status block, with `allowedActions` computed by SAP for the signed-in user. Screens show only those actions.
 
@@ -427,7 +427,7 @@ Seven OData V4 services, one per business area. Entities, actions, write rules, 
 
 Every workflow entity exposes the bound actions `submit`, `pushBack`, `approve`, `reject`, `cancel`, all calling one shared workflow class.
 
-Standard SAP APIs usable as they are: Business Partner (customer master), company code and GL reads, and the FI posting call inside `ZCL_FS_WEB_POST`.
+Standard SAP APIs usable as they are: Business Partner (customer master), company code and GL reads, and the FI posting call inside `ZCL_FS_LMSW_POST`.
 
 ### Backend endpoints (planned)
 
@@ -463,7 +463,7 @@ Standard SAP APIs usable as they are: Business Partner (customer master), compan
 1. ✅ Frontend (Vite + React + Tailwind) and backend base (FastAPI layers, pytest). Root `npm run dev` runs both.
 2. Agree open decisions (section 12).
 3. Make the DDIC design consistent. The product owner creates package `ZFS_LMSW` and transport `DS4K907711`. Then create the DDIC objects and the nine number range objects (see `.docs/specs/SAP_OBJECT_CREATION.md`).
-4. Create the status structure first (`T005`, `T037`, `T051`, `ZCL_FS_WEB_WF`). Every object depends on it.
+4. Create the status structure first (`T005`, `T037`, `T051`, `ZCL_FS_LMSW_WF`). Every object depends on it.
 5. Create masters and their OData services. Smoke-test with `CUST_O4`.
 6. Backend: SAP client (CSRF, paging, retry), identity, generic status endpoints.
 7. Customer, sanction and drawdown (stages 1–5), end to end.
