@@ -105,3 +105,22 @@ test('the bank verification is tied to the account, IFSC and holder together', (
   assert.ok(!isVerified('BANK', { ...v, b_ifsc: 'ICIC0001234' }));
   assert.ok(!isVerified('BANK', { ...v, b_holder: 'Someone Else' }));
 });
+
+test('the Aadhaar verification is void once the date of birth changes (the server compared the two)', () => {
+  const form = validForm({ partnerType: '1', o_legal: '04', cu_aadhaar: '2345 6789 0123', cu_dob: '1990-03-15' });
+  const v = { ...form, verified: { AADHAAR: keyOf('AADHAAR', form) } };
+  assert.ok(isVerified('AADHAAR', v));
+  assert.ok(!isVerified('AADHAAR', { ...v, cu_dob: '1991-03-15' }));
+});
+
+test('every field-level check must pass to continue: PAN, and a bank account once one is entered', () => {
+  const ALL5 = ['GSTIN', 'PAN', 'AADHAAR', 'UDYAM', 'BANK'];
+  const form = validForm({ b_account: '123456789012', b_ifsc: 'HDFC0001234', b_holder: 'Test Foods' });
+  const e = validateCustomer(form, { services: ALL5 });
+  assert.match(e.t_pan, /PAN has to be verified/);
+  assert.match(e.b_account, /bank account number has to be verified/);
+  const ok = { ...form, verified: { GSTIN: keyOf('GSTIN', form), PAN: keyOf('PAN', form), BANK: keyOf('BANK', form) } };
+  assert.deepEqual(validateCustomer(ok, { services: ALL5 }), {});
+  // no account entered: the optional bank section does not block
+  assert.equal(validateCustomer(validForm(), { services: ALL5 }).b_account, undefined);
+});

@@ -37,6 +37,8 @@ class Settings(BaseSettings):
 
     # FS TPI identity-verification services, one URL per check (PAN, GSTIN, AADHAAR, UDYAM, BANK). Blank = that check is
     # not set up, so the screen does not ask for it. Backend only: never sent to the browser.
+    # The same checks may be listed in a JSON file ({"PAN": url, "GSTIN": url, ...}), read on every call; it wins over the URLs below.
+    verification_services_file: str = str(Path(__file__).resolve().parents[2] / "config" / "verification-services.json")
     tpi_pan_url: str = ""
     tpi_gstin_url: str = ""
     tpi_aadhaar_url: str = ""

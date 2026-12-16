@@ -55,7 +55,7 @@ def test_gstin_verified_fills_name_and_pan(api, monkeypatch):
     sign_in(api)
     seen = fake(monkeypatch, 200, {"verified": True, "data": {"name": "Test Foods Pvt Ltd", "pan_number": PAN, "state": "Maharashtra"}})
     res = api.post("/api/verification", json={"type": "gstin", "value": f" {GSTIN.lower()} "}).json()
-    assert seen == [("GSTIN", {"gstin": GSTIN})]
+    assert seen == [("GSTIN", {"gstin": GSTIN}), ("PAN", {"pan": PAN})]  # then the PAN inside the GSTIN is checked on its own
     assert res["verified"] and res["fill"]["name"] == "Test Foods Pvt Ltd" and res["fill"]["pan"] == PAN
 
 
@@ -147,3 +147,62 @@ def test_names_agree_rules():
     assert vs.names_agree("M/S Test Foods Pvt Ltd", "Test Foods Private Limited")
     assert not vs.names_agree("Test Foods Pvt Ltd", "Other Traders Pvt Ltd")
     assert not vs.names_agree("", "Test")
+
+
+def by_check(monkeypatch, answers):
+    """A fake TPI that answers each check with its own body (check -> (status, body))."""
+    monkeypatch.setattr(vs.client, "call", lambda check, payload: answers[check])
+
+
+def test_gstin_uses_trade_name_and_reports_the_pan_check_separately(api, monkeypatch):
+    sign_in(api)
+    gst = {"verified": True, "data": {"trade_name": "Test Foods", "name": "Test Foods Pvt Ltd", "address": "12 Test Street", "state": "Maharashtra", "pincode": "400001", "pan_number": "ZZZZZ9999Z"}}
+    by_check(monkeypatch, {"GSTIN": (200, gst), "PAN": (200, {"verified": True, "data": {"name": "Test Foods"}})})
+    res = api.post("/api/verification", json={"type": "GSTIN", "value": GSTIN}).json()
+    assert res["fill"] == {"name": "Test Foods", "address": "12 Test Street", "state": "Maharashtra", "pincode": "400001", "pan": PAN, "gstin": GSTIN}
+    assert res["panVerified"] is True and res["panMessage"] == ""
+
+
+def test_pan_that_is_not_on_the_records_does_not_fail_the_gstin(api, monkeypatch):
+    sign_in(api)
+    by_check(monkeypatch, {"GSTIN": (200, {"verified": True, "data": {"name": "Test Foods"}}), "PAN": (200, {"verified": False})})
+    res = api.post("/api/verification", json={"type": "GSTIN", "value": GSTIN}).json()
+    assert res["verified"] is True and res["panVerified"] is False and "not found" in res["panMessage"]
+
+
+def test_pan_name_that_disagrees_with_the_gstin_is_reported(api, monkeypatch):
+    sign_in(api)
+    by_check(monkeypatch, {"GSTIN": (200, {"verified": True, "data": {"name": "Test Foods"}}), "PAN": (200, {"verified": True, "data": {"name": "Other Name"}})})
+    res = api.post("/api/verification", json={"type": "GSTIN", "value": GSTIN}).json()
+    assert res["verified"] is True and res["panVerified"] is False and "does not match" in res["panMessage"]
+
+
+def test_aadhaar_date_of_birth_must_match_the_record(api, monkeypatch):
+    sign_in(api)
+    fake(monkeypatch, 200, {"verified": True, "data": {"birth_date": "15-03-1990"}})
+    body = {"type": "AADHAAR", "value": "2345 6789 0123"}
+    assert api.post("/api/verification", json={**body, "context": {"dateOfBirth": "1990-03-15"}}).json()["verified"] is True
+    res = api.post("/api/verification", json={**body, "context": {"dateOfBirth": "1991-01-01"}}).json()
+    assert res["verified"] is False and "date of birth" in res["message"]
+    assert "1990" not in str(api.post("/api/verification", json=body).json())  # the record's birth date never goes to the browser
+
+
+def test_bank_lookup_fills_details_only_for_the_customers_own_pan(api, monkeypatch):
+    sign_in(api)
+    fake(monkeypatch, 200, {"verified": True, "found": True, "records": [{**RECORD, "bank_name": "Test Bank", "branch_name": "Fort"}]})
+    body = {"type": "BANK", "value": "123456789012"}
+    own = api.post("/api/verification", json={**body, "context": {"lookup": "1", "pan": PAN}}).json()
+    assert own["verified"] and own["fill"] == {"ifsc": "HDFC0001234", "accountHolderName": "M/S Test Foods Pvt Ltd", "bankName": "Test Bank", "branchName": "Fort"}
+    other = api.post("/api/verification", json={**body, "context": {"lookup": "1", "pan": "ZZZZZ9999Z"}}).json()
+    assert other["verified"] is False and "fill" not in other and "HDFC" not in str(other)
+
+
+def test_urls_are_read_from_the_json_file_on_every_call(api, monkeypatch, tmp_path):
+    monkeypatch.undo()
+    f = tmp_path / "verification-services.json"
+    monkeypatch.setattr(settings, "verification_services_file", str(f))
+    for name in ("tpi_pan_url", "tpi_gstin_url", "tpi_aadhaar_url", "tpi_udyam_url", "tpi_bank_url"):
+        monkeypatch.setattr(settings, name, "")
+    assert tpi.available() == []
+    f.write_text('{"pan": "https://tpi.example/pan", "GSTIN": "https://tpi.example/gstin", "BANK": "not a url"}', encoding="utf-8")
+    assert tpi.available() == ["PAN", "GSTIN"]

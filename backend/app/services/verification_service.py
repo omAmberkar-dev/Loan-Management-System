@@ -12,6 +12,7 @@ browser. The check fails closed: no answer, a 5xx or an unusable answer is a 502
 
 import re
 from collections.abc import Callable
+from datetime import date
 
 from app.integrations.tpi import client
 from app.utils.errors import BadRequestError, UpstreamUnavailableError
@@ -23,12 +24,55 @@ CHECKS = {
     "UDYAM": ("Udyam registration number", "udyam_number", lambda v: re.sub(r"\s", "", v).upper(), r"UDYAM-[A-Z]{2}-\d{2}-\d{7}", "Enter a valid Udyam registration number, e.g. UDYAM-MH-12-1234567"),
     "BANK": ("bank account number", "account_number", lambda v: re.sub(r"\D", "", v), r"\d{6,17}", "Enter a valid 6–17 digit account number"),
 }
+# What each check may hand the browser: only what the form uses (a record's mobile, email and the like stay on the server).
+FORM_FILL = {
+    "GSTIN": {"name", "address", "city", "state", "pincode", "pan", "gstin"},
+    "PAN": {"pan"},
+    "AADHAAR": set(),
+}
 # Shown masked, never as they are: the name registered with a PAN and the address of an Aadhaar record.
 HIDDEN = {"PAN": ["name"], "AADHAAR": ["address"]}
 RECORD_CHECKS = {
     "UDYAM": ("udyam_number", "registration_status", "Udyam registration", "No record was found for this Udyam registration number."),
     "BANK": ("account_number", "account_status", "bank account", "No record was found for this bank account."),
 }
+BIRTH_MISMATCH = "The date of birth does not match the Aadhaar record"
+
+
+def _iso_date(value: object) -> str:
+    """A date as YYYY-MM-DD, from that form or DD-MM-YYYY / DD/MM/YYYY (how an Aadhaar record may give it); "" otherwise."""
+    text = _text(value)
+    m = re.match(r"^(\d{4})-(\d{2})-(\d{2})", text) or re.fullmatch(r"(\d{2})[-/](\d{2})[-/](\d{4})", text)
+    if not m:
+        return ""
+    y, mo, d = m.groups() if len(m.group(1)) == 4 else (m.group(3), m.group(2), m.group(1))
+    try:
+        return date(int(y), int(mo), int(d)).isoformat()
+    except ValueError:
+        return ""
+
+
+def _name_key(value: object) -> str:
+    return re.sub(r"[^A-Z0-9]", "", _text(value).upper())
+
+
+def _pan_of_verified_gstin(pan: str, gstin_name: str) -> dict:
+    """Whether the PAN inside a verified GSTIN is itself on the PAN records, and its holder's name agrees with the GSTIN's. Reported on its
+    own (panVerified, panMessage): it is never a GSTIN error. Needs the PAN check to be set up."""
+    if "PAN" not in services():
+        return {"panVerified": False, "panMessage": ""}
+    answer = client.call("PAN", {"pan": pan})
+    body = answer[1] if answer else None
+    if not answer or answer[0] >= 500 or not isinstance(body, dict) or not isinstance(body.get("verified"), bool):
+        return {"panVerified": False, "panMessage": "PAN verification is unavailable right now."}
+    if not body["verified"] or not isinstance(body.get("data"), dict):
+        return {"panVerified": False, "panMessage": f"PAN {pan} (from the GSTIN) was not found in the PAN records."}
+    pan_name = _name_key(body["data"].get("name"))
+    if pan_name and _name_key(gstin_name) and pan_name != _name_key(gstin_name):
+        return {"panVerified": False, "panMessage": "The name on this PAN's record does not match the name registered for the GSTIN."}
+    return {"panVerified": True, "panMessage": ""}
+
+
 NAME_SHORT = {"PVT": "PRIVATE", "LTD": "LIMITED"}
 NAME_FILLER = {"PRIVATE", "LIMITED", "LLP", "AND", "THE", "OF", "CO", "COMPANY", "INC"}
 
@@ -78,10 +122,10 @@ def verify(check: str, value: str, context: dict | None = None) -> dict:
     answer = client.call(key, {field: number})
     if key in RECORD_CHECKS:
         return _record_result(key, label, number, normalize, answer, context or {})
-    return _identity_result(key, label, number, answer)
+    return _identity_result(key, label, number, answer, context or {})
 
 
-def _identity_result(key: str, label: str, number: str, answer: tuple | None) -> dict:
+def _identity_result(key: str, label: str, number: str, answer: tuple | None, context: dict) -> dict:
     body = answer[1] if answer else None
     if not answer or answer[0] >= 500 or not isinstance(body, dict) or not isinstance(body.get("verified"), bool):
         raise UpstreamUnavailableError(f"The {label} could not be verified right now: the verification service did not answer. Try again shortly.")
@@ -91,23 +135,30 @@ def _identity_result(key: str, label: str, number: str, answer: tuple | None) ->
     fill = {
         k: _text(v)
         for k, v in {
-            "name": data.get("name"), "mobile": data.get("mobile"), "email": data.get("email"), "address": data.get("address"),
+            "name": (data.get("trade_name") if key == "GSTIN" else None) or data.get("name"), "mobile": data.get("mobile"), "email": data.get("email"), "address": data.get("address"),
             "city": data.get("city"), "state": data.get("state"), "pincode": data.get("pincode"),
             "pan": number if key == "PAN" else data.get("pan_number"),
             "gstin": number if key == "GSTIN" else data.get("gstin_number"),
-            "entityType": data.get("entity_type") or data.get("constitution"), "birthDate": data.get("birth_date"),
+            "entityType": data.get("entity_type") or data.get("constitution"),
         }.items()
         if _text(v)
     }
-    # A GSTIN names a PAN in its own characters 3–12: used when the service does not return one.
-    if key == "GSTIN" and not fill.get("pan"):
+    # The PAN written inside a GSTIN (characters 3–12) is the holder's PAN by how GSTINs are issued: it is the one trusted, since a
+    # record's own copy can disagree with the GSTIN itself (the Customer Portal does the same).
+    if key == "GSTIN":
         fill["pan"] = number[2:12]
     hidden = [k for k in HIDDEN.get(key, []) if fill.get(k)]
-    return {
+    result = {
         "type": key, "number": number, "verified": True, "message": f"{label} verified.",
-        "fill": {k: v for k, v in fill.items() if k not in hidden}, "hidden": hidden,
+        "fill": {k: v for k, v in fill.items() if k in FORM_FILL[key]}, "hidden": hidden,
         "masked": {k: mask(fill[k]) for k in hidden},
     }
+    if key == "GSTIN":
+        result.update(_pan_of_verified_gstin(fill["pan"], _text(data.get("trade_name") or data.get("name"))))
+    if key == "AADHAAR" and context.get("dateOfBirth") and _iso_date(data.get("birth_date")):
+        if _iso_date(context["dateOfBirth"]) != _iso_date(data.get("birth_date")):
+            return {"type": key, "number": number, "verified": False, "message": BIRTH_MISMATCH}
+    return result
 
 
 def _record_result(key: str, label: str, number: str, normalize: Callable, answer: tuple | None, given: dict) -> dict:
@@ -133,6 +184,12 @@ def _record_result(key: str, label: str, number: str, normalize: Callable, answe
         if pan(given.get("pan")) and pan(record.get("pan")) and pan(given.get("pan")) != pan(record.get("pan")):
             return no("The PAN on this Udyam registration does not match the customer's PAN.")
     else:
+        if given.get("lookup") and not ifsc(given.get("ifsc")) and not _text(given.get("accountHolderName")):
+            # A lookup of an account by its number alone: only an account held under the customer's own PAN may fill the form.
+            if not pan(given.get("pan")) or pan(given.get("pan")) != pan(record.get("holder_pan")):
+                return no("This account could not be matched to the customer's PAN, so its details cannot be filled in. Enter the IFSC code and the account holder name, then verify the account.")
+            fill = {k: _text(record.get(f)) for k, f in {"ifsc": "ifsc", "accountHolderName": "account_holder_name", "bankName": "bank_name", "branchName": "branch_name"}.items() if _text(record.get(f))}
+            return {"type": key, "number": number, "verified": True, "message": "Bank account verified. Its details are filled in.", "fill": fill}
         if not ifsc(given.get("ifsc")) or not _text(given.get("accountHolderName")):
             return no("Enter the IFSC code and the account holder name, then verify the account.")
         if ifsc(given.get("ifsc")) != ifsc(record.get("ifsc")):

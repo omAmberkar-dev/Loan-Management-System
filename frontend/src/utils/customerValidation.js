@@ -152,7 +152,9 @@ export function validateCustomer(form, { services = [] } = {}) {
     });
   });
   mustVerify('GSTIN', 'gst.0');
+  mustVerify('PAN', 't_pan');
   if (isIndividual(form.partnerType)) mustVerify('AADHAAR', 'cu_aadhaar');
   if (udyamApplies(form.cu_msme)) mustVerify('UDYAM', 'cu_udyam');
+  mustVerify('BANK', 'b_account'); // bank details are optional, but an account number entered has to be verified
   return errors;
 }

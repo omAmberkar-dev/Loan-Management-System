@@ -6,6 +6,7 @@
 const text = (v) => String(v ?? '').trim();
 
 export const CHECKS = {
+  PAN: { label: 'PAN', pattern: /^[A-Z]{5}[0-9]{4}[A-Z]$/, normalize: (v) => text(v).toUpperCase() },
   GSTIN: { label: 'GSTIN', pattern: /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/, normalize: (v) => text(v).toUpperCase() },
   AADHAAR: { label: 'Aadhaar number', pattern: /^[2-9]\d{11}$/, normalize: (v) => text(v).replace(/\s/g, '') },
   UDYAM: { label: 'Udyam registration number', pattern: /^UDYAM-[A-Z]{2}-\d{2}-\d{7}$/, normalize: (v) => text(v).replace(/\s/g, '').toUpperCase() },
@@ -14,7 +15,7 @@ export const CHECKS = {
 
 /* The form's value for a check, as the service takes it. */
 export function valueOf(type, form) {
-  const raw = { GSTIN: form.gstRows?.[0]?.gstNo, AADHAAR: form.cu_aadhaar, UDYAM: form.cu_udyam, BANK: form.b_account }[type];
+  const raw = { GSTIN: form.gstRows?.[0]?.gstNo, PAN: form.t_pan, AADHAAR: form.cu_aadhaar, UDYAM: form.cu_udyam, BANK: form.b_account }[type];
   return CHECKS[type].normalize(raw);
 }
 
@@ -22,6 +23,7 @@ export function valueOf(type, form) {
 export function keyOf(type, form) {
   const value = valueOf(type, form);
   if (!CHECKS[type].pattern.test(value)) return '';
+  if (type === 'AADHAAR') return `${value}|${text(form.cu_dob)}`;
   if (type !== 'BANK') return value;
   return `${value}|${text(form.b_ifsc).toUpperCase()}|${text(form.b_holder).toUpperCase()}`;
 }

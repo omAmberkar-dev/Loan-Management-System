@@ -36,14 +36,37 @@ const stepOf = (key) => (key === 'o_ucic' ? 4 : STEPS.find((s) => s.keys.some((k
 const spaceAadhaar = (v) => String(v).replace(/\D/g, '').slice(0, 12).replace(/(\d{4})(?=\d)/g, '$1 ');
 const years = Array.from({ length: new Date().getFullYear() - 1799 }, (_, i) => String(new Date().getFullYear() - i)).map((y) => ({ code: y, desc: y }));
 
+/* The note under a PAN filled from a verified GSTIN: whether that PAN is itself on the PAN records. */
+const panNote = ({ panVerified, panMessage }) =>
+  panVerified ? 'Filled from the verified GSTIN · PAN verified' : panMessage ? `Filled from the verified GSTIN · ${panMessage}` : 'Filled from the verified GSTIN';
+
 /* The tick, spinner or reason under a field that FS TPI checks. */
 function VerifyNote({ checks, type }) {
   if (!checks.available(type)) return null;
   const { busy, failed, message } = checks.status(type);
   if (busy) return <span className="text-ink-secondary">Verifying…</span>;
-  if (checks.isVerified(type)) return <span className="font-semibold text-success">✓ Verified</span>;
+  if (checks.isVerified(type)) return null;
   if (failed) return <span className="text-error">{message}</span>;
   return null;
+}
+
+/* The Verify button beside a field FS TPI checks, or, once its number is verified, the badge saying so (as in LAS). */
+function WithVerify({ checks, type, readOnly, children }) {
+  if (!checks.available(type) || readOnly) return children;
+  const { busy } = checks.status(type);
+  const verified = checks.isVerified(type);
+  return (
+    <div className="flex items-start gap-2">
+      <div className="min-w-0 flex-1">{children}</div>
+      {verified ? (
+        <span className="mt-1.5 inline-flex shrink-0 items-center gap-1 text-sm font-semibold text-success"><Check size={14} aria-hidden="true" /> Verified</span>
+      ) : (
+        <Button type="button" variant="secondary" size="sm" disabled={busy || !checks.canVerify(type)} onClick={() => checks.verify(type)} aria-label={`Verify ${type}`}>
+          {busy ? 'Verifying…' : 'Verify'}
+        </Button>
+      )}
+    </div>
+  );
 }
 
 const Group = ({ children }) => <p className="pt-1 text-xs font-semibold uppercase tracking-wide text-ink-tertiary">{children}</p>;
@@ -116,7 +139,7 @@ export default function CustomerFormDrawer({ mode, record, onClose, onSaved }) {
   }, [record, user]);
 
   const dirty = !readOnly && JSON.stringify(form) !== JSON.stringify(initial);
-  const checks = useIdentityChecks({ form, setForm, setErrors, readOnly });
+  const checks = useIdentityChecks({ form, setForm, setErrors, readOnly, states: md.state });
   const requestClose = useCallback(() => (dirty ? setDiscard(true) : onClose()), [dirty, onClose]);
 
   useEffect(() => {
@@ -295,6 +318,11 @@ export default function CustomerFormDrawer({ mode, record, onClose, onSaved }) {
 
         <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4">
           <Block n={1} step={step} title="Customer Information">
+            {!readOnly && checks.notice && (
+              <p role="status" className="rounded-sm border border-warning bg-warning-soft px-3 py-2 text-xs text-ink">
+                Verification is off: {checks.notice} GSTIN, PAN, Aadhaar, Udyam and bank numbers cannot be verified until it is.
+              </p>
+            )}
             <Group>Contact Details</Group>
             <Row>
               <Field label="Email Address" required error={errors.c_email1} htmlFor="f-c_email1">
@@ -302,9 +330,11 @@ export default function CustomerFormDrawer({ mode, record, onClose, onSaved }) {
               </Field>
               <Field label="Phone Number" required error={errors.c_mobile1} htmlFor="f-c_mobile1">
                 <div className="flex gap-2">
-                  <select aria-label="Country code" value={form.c_phoneCode} disabled={readOnly} onChange={(e) => change('c_phoneCode', e.target.value)} className={[controlClass, 'w-24 shrink-0 border-line-strong'].join(' ')}>
+                  <div className="w-28 shrink-0">
+                    <select aria-label="Country code" value={form.c_phoneCode} disabled={readOnly} onChange={(e) => change('c_phoneCode', e.target.value)} className={[controlClass, 'border-line-strong'].join(' ')}>
                     {countryCodes.map((c) => <option key={c.code} value={c.code}>{c.code} {c.country}</option>)}
                   </select>
+                  </div>
                   <div className="min-w-0 flex-1"><TextInput maxLength={phoneRuleFor(form.c_phoneCode).max} inputMode="numeric" {...bind('c_mobile1')} /></div>
                 </div>
               </Field>
@@ -335,18 +365,24 @@ export default function CustomerFormDrawer({ mode, record, onClose, onSaved }) {
             <div className="grid gap-3 sm:grid-cols-2">
               {form.gstRows.slice(0, 1).map((row, i) => (
                 <Field key={i} label="GSTIN" required error={errors[`gst.${i}`]} htmlFor={`f-gst-${i}`} hint={<VerifyNote checks={checks} type="GSTIN" />}>
-                  <TextInput id={`f-gst-${i}`} maxLength={15} placeholder="GSTIN" value={row.gstNo} disabled={readOnly} error={errors[`gst.${i}`]} onChange={(e) => setGst(i, { gstNo: e.target.value.toUpperCase() })} />
+                  <WithVerify checks={checks} type="GSTIN" readOnly={readOnly}>
+                    <TextInput id={`f-gst-${i}`} maxLength={15} placeholder="GSTIN" value={row.gstNo} disabled={readOnly} error={errors[`gst.${i}`]} onChange={(e) => setGst(i, { gstNo: e.target.value.toUpperCase() })} />
+                  </WithVerify>
                 </Field>
               ))}
-              <Field label="PAN" required error={errors.t_pan} htmlFor="f-t_pan" hint={checks.panLocked ? 'Filled from the verified GSTIN' : undefined}>
-                <TextInput maxLength={10} placeholder="ABCDE1234F" {...bind('t_pan', true)} readOnly={checks.panLocked} />
+              <Field label="PAN" required error={errors.t_pan} htmlFor="f-t_pan" hint={checks.panLocked && !checks.isVerified('PAN') && !checks.status('PAN').busy ? panNote(checks.status('GSTIN')) : <VerifyNote checks={checks} type="PAN" />}>
+                <WithVerify checks={checks} type="PAN" readOnly={readOnly}>
+                  <TextInput maxLength={10} placeholder="ABCDE1234F" {...bind('t_pan', true)} readOnly={checks.panLocked} />
+                </WithVerify>
               </Field>
               <Field label="Customer Legal Name" required error={errors.clientName1} htmlFor="f-clientName1">
                 <TextInput maxLength={80} {...bind('clientName1')} />
               </Field>
               {individual && (
                 <Field label="Aadhaar Number" required error={errors.cu_aadhaar} htmlFor="f-cu_aadhaar" hint={<VerifyNote checks={checks} type="AADHAAR" />}>
-                  <TextInput inputMode="numeric" maxLength={14} placeholder="2345 6789 0123" {...bind('cu_aadhaar')} onChange={(e) => change('cu_aadhaar', spaceAadhaar(e.target.value))} />
+                  <WithVerify checks={checks} type="AADHAAR" readOnly={readOnly}>
+                    <TextInput inputMode="numeric" maxLength={14} placeholder="2345 6789 0123" {...bind('cu_aadhaar')} onChange={(e) => change('cu_aadhaar', spaceAadhaar(e.target.value))} />
+                  </WithVerify>
                 </Field>
               )}
               {individual && (
@@ -369,7 +405,9 @@ export default function CustomerFormDrawer({ mode, record, onClose, onSaved }) {
               )}
               {udyamApplies(form.cu_msme) && (
                 <Field label="MSME / Udyam Registration Number" required error={errors.cu_udyam} htmlFor="f-cu_udyam" hint={<VerifyNote checks={checks} type="UDYAM" />}>
-                  <TextInput maxLength={30} {...bind('cu_udyam', true)} />
+                  <WithVerify checks={checks} type="UDYAM" readOnly={readOnly}>
+                    <TextInput maxLength={30} {...bind('cu_udyam', true)} />
+                  </WithVerify>
                 </Field>
               )}
               <Field label="Relationship Manager" required error={errors.c_rm} htmlFor="f-c_rm">
@@ -409,7 +447,7 @@ export default function CustomerFormDrawer({ mode, record, onClose, onSaved }) {
           <Block n={2} step={step} title="Address & Key Individuals">
             <Group>Registered Address</Group>
             <Field label="Address" required error={errors.p_address1} htmlFor="f-p_address1">
-              <TextInput {...bind('p_address1')} />
+              <TextInput {...bind('p_address1')} disabled={readOnly || checks.locked('p_address1')} />
             </Field>
             <Row>
               <Field label="District / County" required error={errors.p_district} htmlFor="f-p_district">
@@ -421,10 +459,10 @@ export default function CustomerFormDrawer({ mode, record, onClose, onSaved }) {
             </Row>
             <Row cols={3}>
               <Field label="Postal / PIN Code" required error={errors.p_postalCode} htmlFor="f-p_postalCode">
-                <TextInput maxLength={6} inputMode="numeric" {...bind('p_postalCode')} />
+                <TextInput maxLength={6} inputMode="numeric" {...bind('p_postalCode')} disabled={readOnly || checks.locked('p_postalCode')} />
               </Field>
               <Field label="State" required error={errors.p_stateCode} htmlFor="f-p_stateCode">
-                <SelectInput options={md.state} {...bind('p_stateCode')} />
+                <SelectInput options={md.state} {...bind('p_stateCode')} disabled={readOnly || checks.locked('p_stateCode')} />
               </Field>
               <Field label="Country" required error={errors.p_country} htmlFor="f-p_country">
                 <SelectInput options={md.country} {...bind('p_country')} />
@@ -548,11 +586,13 @@ export default function CustomerFormDrawer({ mode, record, onClose, onSaved }) {
                   <button type="button" onClick={() => setShowAccount((s) => !s)} aria-label={showAccount ? 'Hide Account Number' : 'Show Account Number'} aria-pressed={showAccount} className="grid size-8 shrink-0 place-items-center rounded-sm border border-line-strong text-ink-secondary hover:text-primary">
                     {showAccount ? <EyeOff size={16} /> : <Eye size={16} />}
                   </button>
-                  {checks.available('BANK') && !readOnly && !checks.isVerified('BANK') && (
-                    <Button type="button" variant="secondary" size="sm" disabled={checks.status('BANK').busy || !/^\d{6,17}$/.test(form.b_account.replace(/\D/g, ''))} onClick={() => checks.verify('BANK')}>
-                      Verify
+                  {checks.available('BANK') && !readOnly && (checks.isVerified('BANK') ? (
+                    <span className="mt-1.5 inline-flex shrink-0 items-center gap-1 text-sm font-semibold text-success"><Check size={14} aria-hidden="true" /> Verified</span>
+                  ) : (
+                    <Button type="button" variant="secondary" size="sm" disabled={checks.status('BANK').busy || !checks.canVerify('BANK')} onClick={() => checks.verify('BANK')}>
+                      {checks.status('BANK').busy ? 'Verifying…' : 'Verify'}
                     </Button>
-                  )}
+                  ))}
                 </div>
               </Field>
               <Field label="Bank Name" error={errors.b_bank} htmlFor="f-b_bank">

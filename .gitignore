@@ -15,3 +15,6 @@ backend/.pytest_cache/
 
 # Local sign-in database
 backend/data/
+
+# FS TPI service addresses (local config)
+backend/config/verification-services.json
