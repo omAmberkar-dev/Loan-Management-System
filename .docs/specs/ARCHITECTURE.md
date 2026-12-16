@@ -158,6 +158,7 @@ For items within components rely on Shadcn UI Components for the design, ideally
         - DatePicker/
         - Pagination/
         - TextArea/
+        - VerificationField/ # A verification field is a regular input field, which on value entry runs a series of validation functions, and on all validation success runs a verification function.
       - Sheet/           
       - ProgressTracker/
       - Table/

@@ -22,6 +22,14 @@ Rules for any AI agent working in this repository. Read this file and `.docs/spe
 - Model schema, statuses and rules conceptually, by name and meaning. Never refer to a spreadsheet, workbook, tab, row, column or file ID in code, tests, comments, configuration or documentation. The one exception is the initial reference link in `.docs/specs/DDIC_SPEC.md`.
 - Before creating or changing any SAP object, read `.docs/specs/SAP_OBJECT_CREATION.md` (package and transport). For DDIC objects (table, structure, data element, domain), also read `.docs/specs/DDIC_SPEC.md`. For how the loan entities relate to each other, read `.docs/design/LOANS_DATA_MODEL.md`.
 
+## Data Store Guide
+
+All data storage, caching, file storage must be done solely on SAP.
+
+For data storage and caching tables must be created on SAP. For file storage, both temporary and permanent SAP's DMS must be used(track via SAP Tables).
+
+Do not cache/store data in any other forms of storage, be it files, sqlite style databases, or any remote database technologies.
+
 ## Where documentation goes
 
 All generated documentation must be stored within the '.docs' directory.
@@ -29,7 +37,6 @@ Generated documentation cn be classified as one of two types:
 1. Agent Instructions: Must be stored in ".docs/specs/*.md". Agent instructions are anything that must be used by future agents when building/fixing.
 2. Design Document: Must be stored in ".docs/design/*.md".
 3. Decisions Log: Must be stored in ".docs/decisions/*.md".
-
 
 ## Where code goes
 
@@ -60,6 +67,12 @@ Generated documentation cn be classified as one of two types:
 ## Agents and subagents
 
 - Do not spawn subagents unless the user asks. If you think one would help, ask first, and propose the model and reasoning level.
+
+## Technology Stack
+
+- For the Frontend we will stick to Vite + React(TypeScript).
+- For the Backend we will stick to Python
+- Data Store(caching included) would be SAP HANA(interfaced via OData's)
 
 ## Asking the user
 

@@ -12,3 +12,6 @@ __pycache__/
 *.pyc
 .venv/
 backend/.pytest_cache/
+
+
+
