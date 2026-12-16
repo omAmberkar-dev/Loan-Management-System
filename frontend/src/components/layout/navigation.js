@@ -1,4 +1,4 @@
-import { LayoutDashboard, ShieldCheck, Users } from 'lucide-react';
+import { LayoutDashboard, LayoutGrid, ShieldCheck, Users } from 'lucide-react';
 
 /*
  * Sidebar sections and their pages. Add a page here and a route in routes/AppRoutes.jsx.
@@ -20,5 +20,9 @@ export const NAV_SECTIONS = [
     items: [
       { label: 'Users & Roles', path: '/admin/users', icon: ShieldCheck, needs: ['users', 'manage'], description: 'Users, roles and grants' },
     ],
+  },
+  {
+    label: 'Reference',
+    items: [{ label: 'UI kit', path: '/ui-kit', icon: LayoutGrid, description: 'Building blocks for new screens' }],
   },
 ];

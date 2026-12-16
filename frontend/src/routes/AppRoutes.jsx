@@ -5,9 +5,12 @@ import CustomersPage from '../pages/CustomersPage.jsx';
 import HomePage from '../pages/HomePage.jsx';
 import LoginPage from '../pages/LoginPage.jsx';
 import NotFoundPage from '../pages/NotFoundPage.jsx';
+import ProfilePage from '../pages/ProfilePage.jsx';
+import UiKitPage from '../pages/UiKitPage.jsx';
 import UsersPage from '../pages/UsersPage.jsx';
 
 // Add new pages here: one <Route> per screen, inside the signed-in layout.
+// Pages that need no sign-in, such as /login, sit outside the layout.
 export default function AppRoutes() {
   return (
     <Routes>
@@ -15,6 +18,8 @@ export default function AppRoutes() {
       <Route element={<RequireAuth />}>
         <Route element={<MainLayout />}>
           <Route path="/" element={<HomePage />} />
+          <Route path="/profile" element={<ProfilePage />} />
+          <Route path="/ui-kit" element={<UiKitPage />} />
           <Route
             path="/customers"
             element={
