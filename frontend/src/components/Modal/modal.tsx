@@ -10,10 +10,12 @@ interface ModalProps {
   footer?: ReactNode;
   children: ReactNode;
   wide?: boolean;
+  /* Blue header band with white type (the LAS workflow dialogs). Off by default. */
+  band?: boolean;
 }
 
 /* Centred dialog over a dim backdrop. Esc or the backdrop closes it. */
-export default function Modal({ open, title, subtitle, onClose, footer, children, wide = false }: ModalProps) {
+export default function Modal({ open, title, subtitle, onClose, footer, children, wide = false, band = false }: ModalProps) {
   const ref = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -36,15 +38,25 @@ export default function Modal({ open, title, subtitle, onClose, footer, children
         tabIndex={-1}
         className={[
           'relative flex max-h-full w-full flex-col rounded-xl border border-line bg-surface shadow-dialog outline-none',
-          wide ? 'max-w-3xl' : 'max-w-lg',
+          wide ? 'max-w-4xl' : 'max-w-lg',
         ].join(' ')}
       >
-        <header className="flex items-start justify-between gap-4 border-b border-divider px-5 py-3">
+        <header
+          className={[
+            'flex items-start justify-between gap-4 border-b px-5 py-3',
+            band ? 'border-primary bg-primary' : 'border-divider',
+          ].join(' ')}
+        >
           <div className="min-w-0">
-            <h2 className="truncate text-lg font-semibold text-ink">{title}</h2>
-            {subtitle && <p className="text-sm text-ink-secondary">{subtitle}</p>}
+            <h2 className={['truncate text-lg font-semibold', band ? 'text-white' : 'text-ink'].join(' ')}>{title}</h2>
+            {subtitle && <p className={band ? 'text-sm text-white/80' : 'text-sm text-ink-secondary'}>{subtitle}</p>}
           </div>
-          <button type="button" onClick={onClose} aria-label="Close" className="grid size-7 place-items-center rounded-sm text-ink-secondary hover:bg-surface-hover">
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close"
+            className={['grid size-7 place-items-center rounded-sm', band ? 'text-white hover:bg-primary-hover' : 'text-ink-secondary hover:bg-surface-hover'].join(' ')}
+          >
             <X size={16} />
           </button>
         </header>

@@ -10,10 +10,12 @@ export default function MainLayout() {
   return (
     <div className="min-h-full">
       <TopBar onMenuClick={() => setSidebarOpen((o) => !o)} />
-      <SideBar open={sidebarOpen} onClose={() => setSidebarOpen(false)} />
-      <main className="p-5 lg:ml-[var(--spacing-sidebar)]">
-        <Outlet />
-      </main>
+      <div className="lg:flex">
+        <SideBar open={sidebarOpen} onClose={() => setSidebarOpen(false)} />
+        <main className="min-w-0 flex-1 p-5">
+          <Outlet />
+        </main>
+      </div>
     </div>
   );
 }

@@ -60,3 +60,4 @@ export interface ApiErrorBody {
 }
 
 export * from './customer';
+export * from './sanction';

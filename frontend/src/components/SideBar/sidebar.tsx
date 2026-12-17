@@ -6,6 +6,8 @@ import { NAV_SECTIONS } from './navigation';
 /*
  * Sidebar: grouped sections, the active page marked with a blue tint. A link shows only if the user holds
  * the grant it needs. On phones it slides in over the page (open prop, closed by onClose).
+ * On desktop it is LAS’s auto-collapsing rail: folded to icons, it opens while the pointer is over it or
+ * keyboard focus is inside, and the page beside it narrows to make room, then widens back when it folds.
  */
 interface SideBarProps {
   open: boolean;
@@ -31,14 +33,16 @@ export default function SideBar({ open, onClose }: SideBarProps) {
       )}
       <aside
         className={[
-          'fixed left-0 top-[var(--spacing-topbar)] bottom-0 z-40 w-[var(--spacing-sidebar)] overflow-y-auto',
-          'border-r border-line bg-surface p-3 transition-transform lg:translate-x-0',
-          open ? 'translate-x-0' : '-translate-x-full',
+          'group fixed left-0 top-[var(--spacing-topbar)] bottom-0 z-40 w-[var(--spacing-sidebar)] overflow-y-auto overflow-x-hidden [scrollbar-width:none] [&::-webkit-scrollbar]:hidden',
+          'border-r border-line bg-surface p-3 transition-[transform,width] duration-200',
+          'lg:sticky lg:top-[var(--spacing-topbar)] lg:bottom-auto lg:h-[calc(100vh-var(--spacing-topbar))] lg:shrink-0 lg:self-start',
+          'lg:w-16 lg:hover:w-[var(--spacing-sidebar)] lg:focus-within:w-[var(--spacing-sidebar)]',
+          open ? 'translate-x-0' : '-translate-x-full lg:translate-x-0',
         ].join(' ')}
       >
         {sections.map((section) => (
           <div key={section.label} className="mb-4">
-            <p className="px-3 pb-1 pt-2 text-xs font-semibold uppercase tracking-wide text-ink-tertiary">
+            <p className="px-3 pb-1 pt-2 text-xs font-semibold uppercase tracking-wide text-ink-tertiary whitespace-nowrap lg:opacity-0 lg:transition-opacity lg:group-hover:opacity-100 lg:group-focus-within:opacity-100">
               {section.label}
             </p>
             <ul className="space-y-0.5">
@@ -57,8 +61,8 @@ export default function SideBar({ open, onClose }: SideBarProps) {
                       ].join(' ')
                     }
                   >
-                    <Icon size={16} aria-hidden="true" />
-                    {label}
+                    <Icon size={16} className="shrink-0" aria-hidden="true" />
+                    <span className="whitespace-nowrap lg:opacity-0 lg:transition-opacity lg:group-hover:opacity-100 lg:group-focus-within:opacity-100">{label}</span>
                   </NavLink>
                 </li>
               ))}

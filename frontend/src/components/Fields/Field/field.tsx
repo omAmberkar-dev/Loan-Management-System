@@ -41,10 +41,13 @@ export function Field({ label, required, error, hint, className = '', children, 
 
 interface TextInputProps extends InputHTMLAttributes<HTMLInputElement> {
   error?: string | boolean;
+  /* A shorter control (28px), for dense forms. The shared size is 32px. */
+  dense?: boolean;
 }
 
-export function TextInput({ error, className = '', ...props }: TextInputProps) {
-  return <input className={[control, tone(error), className].join(' ')} aria-invalid={!!error} {...props} />;
+export function TextInput({ error, dense = false, className = '', ...props }: TextInputProps) {
+  const base = dense ? control.replace('h-[var(--spacing-control)]', 'h-7') : control;
+  return <input className={[base, tone(error), className].join(' ')} aria-invalid={!!error} {...props} />;
 }
 
 interface SelectInputProps extends SelectHTMLAttributes<HTMLSelectElement> {
