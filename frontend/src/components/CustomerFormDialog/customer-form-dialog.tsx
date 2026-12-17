@@ -1,14 +1,13 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { ChangeEvent, HTMLAttributes, ReactNode } from 'react';
 import { ArrowLeft, ArrowRight, Check, Eye, EyeOff, Plus, Trash2, UserPlus, X } from 'lucide-react';
-import { useAuth } from '../../auth/authContext';
 import { countryCodes, phoneRuleFor } from '../../data/countryCodes.ts';
 import { useIdentityChecks } from '../../hooks/useIdentityChecks.ts';
 import { blankPerson, emptyForm, formToPayload, payloadToForm } from '../../services/customerMapper.ts';
 import { getHistory, saveCustomer } from '../../services/customerService.ts';
 import { STATUS_LABEL, STATUS_TONE } from '../../services/customerWorkflow.ts';
 import { useMasterData } from '../../services/masterDataService.ts';
-import type { CustomerForm, CustomerView, GstRow, HistoryEntry, KeyIndividual, SessionUser, VerificationType } from '../../types';
+import type { CustomerForm, CustomerView, GstRow, HistoryEntry, KeyIndividual, VerificationType } from '../../types';
 import { MAX_INDIVIDUALS, cinApplies, isIndividual, isOrganization, isRegisteredEntity, roleOf, udyamApplies, validateCustomer, validateField } from '../../utils/customerValidation.ts';
 import { formatDateTime } from '../../utils/dates.ts';
 import Badge from '../Badge';
@@ -143,8 +142,6 @@ function StringList({ items, onChange, errors, listKey, addLabel, placeholder, d
  */
 export default function CustomerFormDialog({ mode, record, onClose, onSaved }: CustomerFormDialogProps) {
   const md = useMasterData();
-  // The customers screen sits behind RequireAuth, so a user is always signed in here.
-  const user = useAuth().user as SessionUser;
   const readOnly = mode === 'view';
   const initial = useMemo(() => (record ? payloadToForm(record) : emptyForm()), [record]);
   const [form, setForm] = useState<CustomerForm>(initial);
@@ -161,11 +158,11 @@ export default function CustomerFormDialog({ mode, record, onClose, onSaved }: C
   useEffect(() => {
     if (!record) return undefined;
     let live = true;
-    getHistory(user, record.customerNo).catch((): HistoryEntry[] => []).then((rows) => live && setHistory(rows));
+    getHistory(record.customerNo).catch((): HistoryEntry[] => []).then((rows) => live && setHistory(rows));
     return () => {
       live = false;
     };
-  }, [record, user]);
+  }, [record]);
 
   const dirty = !readOnly && JSON.stringify(form) !== JSON.stringify(initial);
   const checks = useIdentityChecks({ form, setForm, setErrors, readOnly, states: md.state });
@@ -279,7 +276,6 @@ export default function CustomerFormDialog({ mode, record, onClose, onSaved }: C
     setSaving(true);
     try {
       const saved = await saveCustomer(
-        user,
         formToPayload(form),
         record ? { version: record.version } : undefined,
       );

@@ -16,7 +16,7 @@ import PageHeader from '../../components/PageHeader';
 import { listCustomers, runAction } from '../../services/customerService.ts';
 import { ACTIONS, STATUS_LABEL } from '../../services/customerWorkflow.ts';
 import { useMasterData } from '../../services/masterDataService.ts';
-import { readJson, writeJson } from '../../services/storage/localStore.ts';
+import { readJson, writeJson } from '../../utils/uiPrefs.ts';
 import type { CustomerView, SessionUser, WorkflowAction } from '../../types';
 import { downloadCsv, toCsv } from '../../utils/csv.ts';
 import { localDateIso } from '../../utils/dates.ts';
@@ -100,15 +100,15 @@ export default function Customers() {
 
   const refresh = useCallback(async () => {
     try {
-      setCustomers(await listCustomers(user));
+      setCustomers(await listCustomers());
       setState({ loading: false, error: '' });
     } catch (err) {
       setState({ loading: false, error: err instanceof Error ? err.message : 'Could not load customers.' });
     }
-  }, [user]);
+  }, []);
 
   useEffect(() => {
-    // Reading the local store on mount; with SAP this becomes a network call.
+    // The register comes from SAP through the backend.
     refresh();
   }, [refresh]);
 
@@ -170,7 +170,7 @@ export default function Customers() {
   async function perform(action: WorkflowAction, record: CustomerView, text = '') {
     setBusy(true);
     try {
-      await runAction(user, record.customerNo, action, { remark: text, version: record.version });
+      await runAction(record.customerNo, action, { remark: text, version: record.version });
       notify(`${ACTIONS[action].label} done for ${record.customerNo}.`);
       setRemarkFor(null);
       setRemark('');

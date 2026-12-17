@@ -15,7 +15,7 @@ The route map of the signed-in app, taken from the stage flow in `.docs/specs/AR
 | Route | Page | Stage | Layout | Notes |
 | --- | --- | --- | --- | --- |
 | `/` | `Dashboard` | n/a | custom | KPI cards show a dash until SAP supplies figures. Backend status badge. |
-| `/customers` | `Customers` | 1 | custom | The real customer onboarding screen, behind the `customer:view` grant |
+| `/customers` | `Customers` | 1 | custom | Customer onboarding, behind the `customer:view` grant. Reads and writes through `/api/customers`, which answers 503 until SAP's CUSTOMER service is published |
 | `/admin/users` | `Users` | n/a | custom | Users and roles, behind the `users:manage` grant |
 | `/sanctions` | `Sanctions` | 2 | `ListScreen` | New sanction (disabled) |
 | `/drawdowns` | `Drawdowns` | 4 | `ListScreen` | New drawdown (disabled) |
@@ -41,3 +41,18 @@ Not built: receipt allocation (`/receipts/{no}/allocate`) and the audit screen. 
 - Sidebar entries are defined in `components/SideBar/navigation.ts`, routes in `routes/AppRoutes.tsx`. Add both together.
 - Role-based visibility (viewer, maker, checker, auditor, admin) is not built. Every signed-in user sees every link.
 - Status labels and colours should come from `GET /api/status/codes` once it exists. The shells print status as plain text.
+
+## Customers: what the screen expects from the backend
+
+The screen holds no customer data. Each call goes to the backend, which calls SAP's CUSTOMER service. Answers the screen reads:
+
+| Call | Answer |
+| --- | --- |
+| `GET /api/customers` | `{ customers: [CustomerView] }` |
+| `GET /api/customers/{no}` | one `CustomerView` |
+| `GET /api/customers/{no}/history` | `{ history: [HistoryEntry] }` |
+| `POST /api/customers` | the new draft as a `CustomerView` |
+| `PATCH /api/customers/{no}` | the changed `CustomerView`. Body carries `version`, SAP's ETag |
+| `POST /api/customers/{no}/actions/{action}` | the changed `CustomerView`. Body carries `remark` and `version` |
+
+A `CustomerView` is the record plus `allowedActions` and `canEdit` for the signed-in user. Both come from SAP. The field names are drafts (`frontend/src/types/customer.ts`) until the CUSTOMER entity is published.

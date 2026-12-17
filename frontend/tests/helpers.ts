@@ -1,18 +1,5 @@
 import type { CustomerForm } from '../src/types/customer.ts';
 
-/* A tiny localStorage stand-in so the service layer runs under Node. */
-export function installLocalStorage(): Map<string, string> {
-  const data = new Map<string, string>();
-  const localStorage = {
-    getItem: (k: string) => (data.has(k) ? (data.get(k) as string) : null),
-    setItem: (k: string, v: string) => void data.set(k, String(v)),
-    removeItem: (k: string) => void data.delete(k),
-    clear: () => data.clear(),
-  };
-  (globalThis as unknown as { window: { localStorage: typeof localStorage } }).window = { localStorage };
-  return data;
-}
-
 export const MAKER = { username: 'ananya.ops', grants: ['*:view', '*:create', '*:edit', '*:submit', '*:return'] };
 export const CHECKER = { username: 'vikram.fin', grants: ['*:view', '*:approve', '*:reject', '*:return', '*:reverse'] };
 export const ADMIN = { username: 'rohan.it', grants: ['*:*'] };

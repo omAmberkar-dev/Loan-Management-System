@@ -1,6 +1,6 @@
 import { describe } from '../../services/masterDataService.ts';
 import { STATUS_LABEL } from '../../services/customerWorkflow.ts';
-import { readJson, writeJson } from '../../services/storage/localStore.ts';
+import { readJson, writeJson } from '../../utils/uiPrefs.ts';
 import type { CustomerView, MasterData } from '../../types/customer.ts';
 import { formatDay } from '../../utils/dates.ts';
 

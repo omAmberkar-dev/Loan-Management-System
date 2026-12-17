@@ -5,7 +5,7 @@ To add a feature: create app/api/routes/<feature>.py with a `router`, then inclu
 
 from fastapi import APIRouter
 
-from app.api.routes import auth, health, sap, verification
+from app.api.routes import auth, customers, health, sap, verification
 
 api_router = APIRouter(prefix="/api")
 
@@ -13,3 +13,4 @@ api_router.include_router(health.router)
 api_router.include_router(sap.router)
 api_router.include_router(auth.router)
 api_router.include_router(verification.router)
+api_router.include_router(customers.router)

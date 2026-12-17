@@ -176,7 +176,8 @@ export interface CustomerRecord extends CustomerPayload {
   maker: string;
   checker: string | null;
   lastRemark: string;
-  version: number;
+  /** SAP's ETag for the record (SAP_LAST_CHANGED_AT). Sent back with a change so a stale write is refused. */
+  version: string | number;
   createdBy: string;
   createdAt: string;
   changedBy: string;

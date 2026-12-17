@@ -46,3 +46,9 @@ class UpstreamUnavailableError(ApiError):
     """A service the backend calls (such as FS TPI) did not answer, or answered something unusable."""
 
     status_code = 502
+
+
+class ServiceUnavailableError(ApiError):
+    """A SAP service the call needs is not published yet, or SAP cannot be reached."""
+
+    status_code = 503
