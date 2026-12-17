@@ -71,10 +71,10 @@ export default function Captcha({ value, onChange, onLoaded, refreshSignal = 0, 
             src={captcha.image}
             alt="Security code"
             draggable={false}
-            className="h-[var(--spacing-control)] min-h-12 w-auto select-none rounded-sm border border-line-strong bg-surface-subtle"
+            className="box-border h-[var(--spacing-control)] w-0 min-w-0 flex-1 basis-0 select-none rounded-sm border border-line-strong bg-surface-subtle object-cover"
           />
         ) : (
-          <span className="grid h-12 w-36 place-items-center rounded-sm border border-line-strong bg-surface-subtle text-xs text-ink-tertiary">
+          <span className="grid h-[var(--spacing-control)] w-0 min-w-0 flex-1 basis-0 place-items-center rounded-sm border border-line-strong bg-surface-subtle text-xs text-ink-tertiary">
             {failed ? 'Not loaded' : 'Loading…'}
           </span>
         )}
@@ -83,7 +83,7 @@ export default function Captcha({ value, onChange, onLoaded, refreshSignal = 0, 
         </Button>
         <Input
           id="captcha"
-          className={['min-w-0 flex-1', error ? '[&_input]:border-error' : ''].join(' ')}
+          className={['min-w-0 flex-1 basis-0 [&_input]:h-[var(--spacing-control)] [&_input]:w-full', error ? '[&_input]:border-error' : ''].join(' ')}
           placeholder="Enter the code"
           value={value}
           onChange={(event) => onChange(event.target.value)}

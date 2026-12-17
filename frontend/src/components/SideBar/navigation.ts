@@ -10,6 +10,7 @@ import {
   PiggyBank,
   ReceiptText,
   ScrollText,
+  Link2,
   ShieldCheck,
   TrendingUp,
   Users,
@@ -70,6 +71,7 @@ export const NAV_SECTIONS: NavSection[] = [
     label: 'Administration',
     items: [
       { label: 'Users & Roles', path: '/admin/users', icon: ShieldCheck, needs: ['users', 'manage'], description: 'Users, roles and grants' },
+      { label: 'URL settings', path: '/admin/urls', icon: Link2, needs: ['users', 'manage'], description: 'OData and external addresses' },
     ],
   },
   {

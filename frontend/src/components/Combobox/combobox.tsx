@@ -16,13 +16,18 @@ interface ComboboxProps {
   error?: string | boolean;
   /* A shorter control (28px), for dense forms. */
   dense?: boolean;
+  /* Told each time the person types in the search box, so the list can be searched on the server. */
+  onSearch?: (query: string) => void;
 }
 
-export default function Combobox({ id, value, onChange, options, placeholder = 'Select', error, dense = false }: ComboboxProps) {
+export default function Combobox({ id, value, onChange, options, placeholder = 'Select', error, dense = false, onSearch }: ComboboxProps) {
   const base = dense ? controlClass.replace('h-[var(--spacing-control)]', 'h-7') : controlClass;
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
+  /* Opens upward when there is not room below for the list. */
+  const [up, setUp] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
+  const panel = useRef<HTMLDivElement>(null);
   const selected = options.find((o) => o.code === value);
 
   const shown = useMemo(() => {
@@ -40,6 +45,11 @@ export default function Combobox({ id, value, onChange, options, placeholder = '
     return () => { document.removeEventListener('mousedown', onDown); document.removeEventListener('keydown', onKey); };
   }, [open]);
 
+  /* When the list opens, the screen (or the pop-up's body) scrolls so the whole list is in view. */
+  useEffect(() => {
+    if (open) panel.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  }, [open, up]);
+
   const pick = (code: string) => { onChange(code); setOpen(false); setQuery(''); };
 
   return (
@@ -49,7 +59,14 @@ export default function Combobox({ id, value, onChange, options, placeholder = '
         id={id}
         aria-haspopup="listbox"
         aria-expanded={open}
-        onClick={() => setOpen((o) => !o)}
+        onClick={() => {
+          if (!open && ref.current) {
+            const r = ref.current.getBoundingClientRect();
+            const need = 240; // search box and five rows
+            setUp(window.innerHeight - r.bottom < need && r.top > need);
+          }
+          setOpen((o) => !o);
+        }}
         className={[base, error ? 'border-error' : 'border-line-strong', 'flex w-full items-center justify-between text-left'].join(' ')}
       >
         <span className={`truncate ${selected ? '' : 'text-ink-disabled'}`}>{selected ? (selected.code === selected.desc ? selected.desc : `${selected.code} – ${selected.desc}`) : placeholder}</span>
@@ -57,19 +74,20 @@ export default function Combobox({ id, value, onChange, options, placeholder = '
       </button>
 
       {open && (
-        <div className="absolute left-0 right-0 z-20 mt-1 overflow-hidden rounded-md border border-line bg-surface shadow-dialog">
+        <div ref={panel} className={['absolute left-0 z-20 w-max min-w-full max-w-[22rem] overflow-hidden rounded-md border border-line bg-surface shadow-dialog', up ? 'bottom-full mb-1' : 'top-full mt-1'].join(' ')}>
           <label className="flex items-center gap-2 border-b border-divider px-2.5 py-2">
             <Search size={14} className="shrink-0 text-ink-tertiary" aria-hidden="true" />
             <input
               autoFocus
               value={query}
-              onChange={(e) => setQuery(e.target.value)}
+              onChange={(e) => { setQuery(e.target.value); onSearch?.(e.target.value); }}
               placeholder="Type to search…"
               aria-label="Search options"
               className="w-full bg-transparent text-md text-ink outline-none placeholder:text-ink-disabled"
             />
           </label>
-          <ul role="listbox" className="max-h-60 overflow-y-auto py-1">
+          {/* A fixed length: five rows of 32px show, the rest scroll. */}
+          <ul role="listbox" className="max-h-40 overflow-y-auto py-1">
             {shown.length === 0 && <li className="px-3 py-2 text-md text-ink-tertiary">No match</li>}
             {shown.map((o) => (
               <li key={o.code} role="option" aria-selected={o.code === value}>
@@ -77,11 +95,11 @@ export default function Combobox({ id, value, onChange, options, placeholder = '
                   type="button"
                   onClick={() => pick(o.code)}
                   className={[
-                    'flex w-full items-center justify-between gap-2 px-3 py-1.5 text-left text-md',
+                    'flex h-8 w-full items-center justify-between gap-2 px-3 text-left text-md',
                     o.code === value ? 'bg-primary-soft font-semibold text-primary' : 'text-ink hover:bg-surface-hover',
                   ].join(' ')}
                 >
-                  <span className="truncate">{o.code} – {o.desc}</span>
+                  <span className="whitespace-nowrap" title={`${o.code} – ${o.desc}`}>{o.code} – {o.desc}</span>
                   {o.code === value && <Check size={14} className="shrink-0" aria-hidden="true" />}
                 </button>
               </li>

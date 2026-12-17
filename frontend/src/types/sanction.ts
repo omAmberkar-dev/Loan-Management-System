@@ -32,11 +32,13 @@ export interface SanctionDraft {
   intCalc: string;
   intFreq: string;
   redemptionPrincipal: string;
+  remarks: string;
 }
 
 /** One row of the approval list (R003). `allowedActions` comes from SAP for this user. */
 export interface Sanction {
   sanctionId: string;
+  companyCode: string;
   customer: string;
   customerName: string;
   productCategory: SanctionCategory;
@@ -45,6 +47,12 @@ export interface Sanction {
   startDate: string;
   endDate: string;
   status: 'pending' | 'approved' | 'rejected';
+  /** SAP's step: Draft, Submitted, Pushed back, Approved, Rejected or Cancelled. */
+  stage?: string;
+  /** The last remark on the row, such as the checker's push-back reason. */
+  remark?: string;
+  /** The SAP facility made when the sanction was approved; blank until then. */
+  dealNumber: string;
   allowedActions: string[];
 }
 

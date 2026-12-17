@@ -18,6 +18,7 @@ import Sanctions from '../pages/Sanctions';
 import Statements from '../pages/Statements';
 import UiKit from '../pages/UiKit';
 import Users from '../pages/Users';
+import UrlSettings from '../pages/UrlSettings';
 
 // Add new pages here: one <Route> per screen, inside the signed-in layout.
 // Pages that need no sign-in, such as /login, sit outside it. A page that needs one grant is wrapped in RequireGrant.
@@ -51,6 +52,14 @@ export default function AppRoutes() {
             element={
               <RequireGrant area="users" action="manage">
                 <Users />
+              </RequireGrant>
+            }
+          />
+          <Route
+            path="/admin/urls"
+            element={
+              <RequireGrant area="users" action="manage">
+                <UrlSettings />
               </RequireGrant>
             }
           />

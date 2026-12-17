@@ -25,12 +25,14 @@ export function displayToIso(text: string | null | undefined): string {
   return real && y >= 1900 && y <= 2100 ? `${m[3]}-${m[2]}-${m[1]}` : '';
 }
 
-/* Local calendar date (yyyy-mm-dd) of a Date or ISO timestamp. */
+/* Every date and time is shown in IST (Asia/Kolkata), whatever the browser's own time zone is. */
+const IST = 'Asia/Kolkata';
+
+/* Calendar date (yyyy-mm-dd) in IST, of a Date or ISO timestamp. */
 export function localDateIso(value: Date | string | number = new Date()): string {
   const d = value instanceof Date ? value : new Date(value);
   if (Number.isNaN(d.getTime())) return '';
-  const p = (n: number) => String(n).padStart(2, '0');
-  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+  return new Intl.DateTimeFormat('en-CA', { timeZone: IST, year: 'numeric', month: '2-digit', day: '2-digit' }).format(d);
 }
 
 /* 05-Mar-2026, for the register's Created On column. */
@@ -39,9 +41,10 @@ export function formatDay(value: Date | string | number): string {
   return iso ? `${iso.slice(8, 10)}-${MONTHS[Number(iso.slice(5, 7)) - 1]}-${iso.slice(0, 4)}` : '';
 }
 
+/* 05-Mar-2026 14:05, in IST. */
 export function formatDateTime(value: Date | string | number): string {
   const d = new Date(value);
   if (Number.isNaN(d.getTime())) return '';
-  const p = (n: number) => String(n).padStart(2, '0');
-  return `${formatDay(d)} ${p(d.getHours())}:${p(d.getMinutes())}`;
+  const time = new Intl.DateTimeFormat('en-GB', { timeZone: IST, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(d);
+  return `${formatDay(d)} ${time}`;
 }

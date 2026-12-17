@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
-import { Building2, Calendar, Download, Eye, EyeOff, MapPin, Pencil, Plus, User, Users } from 'lucide-react';
-import type { LucideIcon } from 'lucide-react';
+import { Download, Eye, EyeOff, Pencil, Plus, Users } from 'lucide-react';
 import { useAuth } from '../../auth/authContext';
 import { can } from '../../auth/permissions.ts';
 import Button from '../../components/Button';
@@ -20,6 +19,7 @@ import { readJson, writeJson } from '../../utils/uiPrefs.ts';
 import type { CustomerView, SessionUser, WorkflowAction } from '../../types';
 import { downloadCsv, toCsv } from '../../utils/csv.ts';
 import { localDateIso } from '../../utils/dates.ts';
+import DateInput from '../../components/Fields/DateInput';
 
 type ToastTone = 'success' | 'info' | 'error';
 interface Toast {
@@ -33,27 +33,25 @@ const KPI_KEY = 'ui.kpisHidden.v1';
 const BUTTON_VARIANT: Record<WorkflowAction, ButtonVariant> = { approve: 'primary', submit: 'primary', reject: 'danger', reverse: 'warning', pushback: 'warning', recall: 'secondary' };
 
 interface KpiProps {
-  icon: LucideIcon;
   label: string;
   value: number;
   note: string;
-  tone: string;
+  /* The colour of the dot and of the rail along the foot of the card. */
+  rail: string;
   onClick?: () => void;
 }
 
-const Kpi = ({ icon, label, value, note, tone, onClick }: KpiProps) => {
-  const Icon = icon;
-  return (
-  <button type="button" disabled={!onClick} onClick={onClick} className="flex items-center gap-3 rounded-lg border border-line bg-surface p-3 text-left shadow-card enabled:hover:border-primary-soft-border">
-    <span className={['grid size-10 shrink-0 place-items-center rounded-md', tone].join(' ')}><Icon size={20} aria-hidden="true" /></span>
-    <span className="min-w-0">
-      <span className="block text-xs font-semibold text-ink-secondary">{label}</span>
-      <span className="block text-2xl font-semibold leading-tight text-ink">{value}</span>
-      <span className="block truncate text-xs text-ink-tertiary">{note}</span>
+/* A KPI card: a dot and label, the figure and a note. A card with a click opens its tab. */
+const Kpi = ({ label, value, note, rail, onClick }: KpiProps) => (
+  <button type="button" disabled={!onClick} onClick={onClick} className="relative flex flex-col gap-0.5 overflow-hidden rounded-lg border border-line bg-surface px-3.5 pb-2.5 pt-2 text-left enabled:hover:border-primary-soft-border">
+    <span className="flex items-center gap-2 text-xs font-medium text-ink-secondary">
+      <i className={['size-2 rounded-full', rail].join(' ')} aria-hidden="true" />
+      {label}
     </span>
+    <span className="text-xl font-medium leading-tight tabular-nums text-ink">{value}</span>
+    <span className="truncate text-xs text-ink-tertiary">{note}</span>
   </button>
-  );
-};
+);
 
 const Filter = ({ label, children }: { label: string; children: ReactNode }) => (
   <label className="flex flex-col gap-1 text-xs font-semibold text-ink-secondary">
@@ -205,24 +203,32 @@ export default function Customers() {
       />
 
       {!kpisHidden && (
-        <div className="mb-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-          <Kpi icon={Users} label="Total Customers" value={kpi.total} note="Registered business partners" tone="bg-primary-soft text-primary" onClick={() => pickTab('ALL')} />
-          <Kpi icon={Building2} label="Corporate" value={kpi.corp} note="Corporate entities" tone="bg-warning-soft text-warning" onClick={() => pickTab('CORP')} />
-          <Kpi icon={User} label="Individual" value={kpi.ind} note="Individual customers" tone="bg-neutral-soft text-ink-secondary" onClick={() => pickTab('IND')} />
-          <Kpi icon={MapPin} label="States Covered" value={kpi.states} note="Active regions" tone="bg-success-soft text-success" />
-          <Kpi icon={Calendar} label="Added Today" value={kpi.today} note="New registrations" tone="bg-primary-soft text-bright-blue" />
+        <div className="mb-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+          <Kpi label="Total Customers" value={kpi.total} note="Registered business partners" rail="bg-primary" onClick={() => pickTab('ALL')} />
+          <Kpi label="Corporate" value={kpi.corp} note="Corporate entities" rail="bg-warning" onClick={() => pickTab('CORP')} />
+          <Kpi label="Individual" value={kpi.ind} note="Individual customers" rail="bg-ink-tertiary" onClick={() => pickTab('IND')} />
+          <Kpi label="States Covered" value={kpi.states} note="Active regions" rail="bg-success" />
+          <Kpi label="Added Today" value={kpi.today} note="New registrations" rail="bg-primary" />
         </div>
       )}
 
-      <section className="rounded-lg border border-line bg-surface p-4 shadow-card">
-        <div role="tablist" aria-label="Customer type" className="mb-4 flex gap-1 border-b border-divider">
+      <section className="overflow-hidden rounded-lg border border-line bg-surface">
+        <div className="flex flex-wrap items-center gap-3 border-b border-line px-4 pt-1">
+        <div role="tablist" aria-label="Customer type" className="flex flex-1 gap-1">
           {TABS.map(([key, label]) => (
             <button key={key} role="tab" type="button" aria-selected={tab === key} onClick={() => pickTab(key)} className={['-mb-px border-b-2 px-3 py-2 text-md font-semibold', tab === key ? 'border-primary text-primary' : 'border-transparent text-ink-secondary hover:text-ink'].join(' ')}>
               {label} <span className="ml-1 rounded-full bg-neutral-soft px-1.5 text-xs">{tabCount(key)}</span>
             </button>
           ))}
         </div>
+          {can(user, 'customer', 'create') && (
+            <div className="ml-auto py-2">
+              <Button onClick={() => open(null, 'create')}><Plus size={16} aria-hidden="true" /> Create Customer</Button>
+            </div>
+          )}
+        </div>
 
+        <div className="p-4">
         <div className="mb-4 flex flex-wrap items-end gap-3">
           <Filter label="Search">
             <input value={search} onChange={(e) => { setSearch(e.target.value); setPage(1); }} placeholder="Customer No or Name…" className={[selectClass, 'w-52 px-2.5'].join(' ')} />
@@ -247,15 +253,12 @@ export default function Customers() {
                 <option value="on">Created On</option>
                 <option value="after">Created After</option>
               </select>
-              {dateOp && <input type="date" value={dateValue} onChange={(e) => { setDateValue(e.target.value); setPage(1); }} className={[selectClass, 'px-2'].join(' ')} />}
+              {dateOp && <div className="w-40"><DateInput aria-label="Filter date" value={dateValue} onChange={(v) => { setDateValue(v); setPage(1); }} /></div>}
             </span>
           </Filter>
           <Button variant="secondary" onClick={reset}>Reset</Button>
           <Button variant="secondary" onClick={() => setLayoutOpen(true)}>Layout</Button>
           <span className="ml-auto flex flex-wrap items-end gap-2">
-            {can(user, 'customer', 'create') && (
-              <Button onClick={() => open(null, 'create')}><Plus size={16} aria-hidden="true" /> Create Customer</Button>
-            )}
             <Button variant="secondary" disabled={!selected} onClick={() => open(selected, 'view')}><Eye size={14} aria-hidden="true" /> View</Button>
             <Button variant="secondary" disabled={!selected?.canEdit} title={selected && !selected.canEdit ? 'Not editable in this status or for your role' : undefined} onClick={() => open(selected, 'edit')}>
               <Pencil size={14} aria-hidden="true" /> Edit
@@ -284,6 +287,7 @@ export default function Customers() {
             onPage={setPage} onPageSize={(n: number) => { setPageSize(n); setPage(1); }}
           />
         )}
+        </div>
       </section>
 
       {drawer && (

@@ -6,6 +6,9 @@
   "scripts": {
     "setup": "npm install && npm --prefix frontend install && python -m pip install -r backend/requirements.txt",
     "dev": "concurrently -n backend,frontend -c blue,green \"npm run backend\" \"npm run frontend\"",
+    "dev:stable": "concurrently -n backend,frontend -c blue,green \"npm run start\" \"npm run frontend\"",
+    "backend:watch": "nodemon --watch backend/app --ext py --delay 1 --exec \"python backend/serve.py\"",
+    "dev:watch": "concurrently -n backend,frontend -c blue,green \"npm run backend:watch\" \"npm run frontend\"",
     "backend": "python backend/serve.py --reload",
     "frontend": "npm --prefix frontend run dev",
     "test": "python -m pytest backend/tests -q",
@@ -14,6 +17,7 @@
     "lint": "npm --prefix frontend run lint"
   },
   "devDependencies": {
-    "concurrently": "^9.1.2"
+    "concurrently": "^9.1.2",
+    "nodemon": "^3.1.14"
   }
 }

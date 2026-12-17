@@ -1,7 +1,7 @@
 """Sign-in, sessions and grants for the demo build. Nothing is stored.
 
 There is one demo user, defined below. A session is a signed token in the cookie (no session table), so the server keeps no
-state and needs no database. When LMS Central is wired to SAP, the sign-in check, the roles and the grants come from SAP and
+state and needs no database. When the Loan Management System is wired to SAP, the sign-in check, the roles and the grants come from SAP and
 `DEMO_USER`, `_sign` and `_unsign` go away.
 
 Grants are `area:action` strings; `*` matches anything on either side, so the superuser grant is `*:*`.

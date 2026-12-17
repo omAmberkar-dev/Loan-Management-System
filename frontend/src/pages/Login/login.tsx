@@ -69,7 +69,7 @@ export default function Login() {
         setMessage(
           err instanceof ApiError
             ? err.message
-            : 'Could not reach the server. Make sure the LMS Central backend is running, then try again.',
+            : 'Could not reach the server. Make sure the Loan Management System backend is running, then try again.',
         );
       }
     } finally {

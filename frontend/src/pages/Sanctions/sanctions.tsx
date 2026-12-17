@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
 import { FileCheck2, Search } from 'lucide-react';
 import Button from '../../components/Button';
@@ -7,8 +7,13 @@ import DataTable from '../../components/Table';
 import Modal from '../../components/Modal';
 import { Field, TextInput } from '../../components/Fields/Field';
 import Combobox from '../../components/Combobox';
+import AmountInput from '../../components/Fields/AmountInput';
+import DateInput from '../../components/Fields/DateInput';
 import Notification from '../../components/Notification';
+import Toast from '../../components/Toast';
 import Section from '../../components/Section';
+import FeesTable, { newFeeRow } from '../../components/FeesTable';
+import type { FeeRow } from '../../components/FeesTable';
 import Tabs, { StatusTabs } from '../../components/Tabs';
 import type { TableColumn } from '../../components/Table';
 import { useAuth } from '../../auth/authContext';
@@ -19,12 +24,20 @@ import { INTEREST_CALC_METHODS, INTEREST_FREQUENCIES, INTEREST_TYPES } from './s
 import { getLookup } from '../../services/lookupService.ts';
 import type { LookupName } from '../../services/lookupService.ts';
 import { ApiError } from '../../utils/apiClient.ts';
+import { localDateIso } from '../../utils/dates.ts';
+import { DEFAULT_PENAL_INTEREST, MAX_ADDITIONAL_INTEREST, MAX_PENAL_INTEREST } from './sanctionRules.ts';
+import { dmy, feeProblem, followEnd, followStart, tenureEndDate } from '../../utils/termRules.ts';
 
 /* R002 create form: the fields the user fills in. SAP fills sanction ID, transaction number, loan account number, status and logs. */
 const EMPTY_DRAFT: SanctionDraft = {
   companyCode: '', customerId: '', productType: '', productCategory: '', startDate: '', endDate: '', limitAmount: '',
   penalCharges: '', addInterest: '', incremental: false, interestType: '', isSecured: false, gstNumber: '',
-  isin: '', issueStart: '', issueEnd: '', issueInterest: '', faceValue: '', intCalc: '', intFreq: '', redemptionPrincipal: '',
+  isin: '', issueStart: '', issueEnd: '', issueInterest: '', faceValue: '', intCalc: '', intFreq: '', redemptionPrincipal: '', remarks: '',
+};
+/* A new form opens as the LAS one does: the start date is today, the end date the end of the 36th month from it, penal charges 18 %. */
+const newDraft = (): SanctionDraft => {
+  const start = localDateIso();
+  return { ...EMPTY_DRAFT, startDate: start, endDate: tenureEndDate(start), penalCharges: DEFAULT_PENAL_INTEREST };
 };
 const EMPTY_FILTER: SanctionFilter = { customerFrom: '', customerTo: '', sanctionFrom: '', sanctionTo: '', status: '' };
 
@@ -37,22 +50,27 @@ const COLUMNS: TableColumn<Sanction>[] = [
   { key: 'productCategory', label: 'Product', render: (r) => CATEGORY_LABEL[r.productCategory] ?? r.productCategory },
   { key: 'limitAmount', label: 'Limit', numeric: true, render: (r) => `${r.currency} ${r.limitAmount.toLocaleString('en-IN')}` },
   { key: 'endDate', label: 'Valid to' },
-  { key: 'status', label: 'Status', render: (r) => STATUS_LABEL[r.status] },
+  { key: 'status', label: 'Status', render: (r) => r.stage || STATUS_LABEL[r.status] },
 ];
 
 const messageOf = (e: unknown): string => (e instanceof ApiError || e instanceof Error ? e.message : 'The request failed.');
 
 /* Shape checks only (required, numbers, dates in order). R002's own validation runs in SAP. */
-function validateDraft(d: SanctionDraft): string | null {
+function validateDraft(d: SanctionDraft, fees: FeeRow[]): string | null {
   if (!d.companyCode) return 'Choose a company code.';
   if (!d.customerId) return 'Choose a customer.';
   if (!d.productType) return 'Choose a product type.';
   if (!d.productCategory) return 'Choose a product category.';
   if (!d.startDate) return 'Enter the start date.';
   if (!d.endDate) return 'Enter the end date.';
-  if (d.endDate < d.startDate) return 'The end date must be on or after the start date.';
-  if (!(Number(d.limitAmount) > 0)) return 'Enter a limit amount above zero.';
+  if (d.endDate < d.startDate) return 'End date cannot be before the start date.';
+  if (!(Number(d.limitAmount) >= 1)) return 'Enter a limit amount of at least ₹1.';
   if (Number(d.penalCharges) < 0 || Number(d.addInterest) < 0) return 'Penal charges and additional interest cannot be negative.';
+  if (Number(d.penalCharges) > MAX_PENAL_INTEREST) return `Penal charges cannot be more than ${MAX_PENAL_INTEREST}%.`;
+  if (Number(d.addInterest) > MAX_ADDITIONAL_INTEREST) return `Additional interest cannot be more than ${MAX_ADDITIONAL_INTEREST}%.`;
+  // Each fee date lies within the sanction's start and end date, both included.
+  const fee = feeProblem(fees, { from: d.startDate, to: d.endDate }, Number(d.limitAmount) || 0);
+  if (fee) return fee;
   if (d.isSecured || d.productCategory === 'DEB') {
     if (!d.isin.trim()) return 'Enter the ISIN.';
     if (!d.issueStart || !d.issueEnd) return 'Enter the issue start and end dates.';
@@ -65,7 +83,6 @@ function validateDraft(d: SanctionDraft): string | null {
   return null;
 }
 
-const KPI_TONE = { pending: "bg-primary", approved: "bg-success", rejected: "bg-error" } as const;
 const KPI_DOT = { pending: "bg-primary", approved: "bg-success", rejected: "bg-error" } as const;
 const KPI_LABEL = { pending: "Pending approval", approved: "Approved", rejected: "Rejected" } as const;
 const KPI_CAPTION = { pending: "Waiting for an approver", approved: "Approved in SAP", rejected: "Rejected in SAP" } as const;
@@ -76,14 +93,13 @@ function KpiStrip({ rows }: { rows: Sanction[] }) {
   return (
     <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
       {(Object.keys(KPI_LABEL) as (keyof typeof KPI_LABEL)[]).map((s) => (
-        <div key={s} className="relative flex flex-col gap-1 overflow-hidden rounded-lg border border-line bg-surface px-4 pb-4 pt-3">
+        <div key={s} className="relative flex flex-col gap-0.5 overflow-hidden rounded-lg border border-line bg-surface px-3.5 pb-2.5 pt-2">
           <span className="flex items-center gap-2 text-xs font-medium text-ink-secondary">
             <i className={`size-2 rounded-full ${KPI_DOT[s]}`} aria-hidden="true" />
             {KPI_LABEL[s]}
           </span>
-          <strong className="text-2xl font-medium tabular-nums text-ink">{count(s)}</strong>
+          <strong className="text-xl font-medium leading-tight tabular-nums text-ink">{count(s)}</strong>
           <small className="text-xs text-ink-tertiary">{KPI_CAPTION[s]}</small>
-          <i className={`absolute inset-x-0 bottom-0 h-[3px] ${KPI_TONE[s]}`} aria-hidden="true" />
         </div>
       ))}
     </div>
@@ -109,51 +125,8 @@ const LIST_LABEL: Record<LookupName, string> = {
   'company-codes': 'company codes',
   'business-partners': 'customers',
   'product-types': 'product types',
+  'fee-flow-types': 'fee flow types',
 };
-
-/* A fee/charge row of the form: a flow type, an amount and a date. */
-type FeeRow = { key: number; flowType: string; amount: string; date: string };
-let feeSeq = 0;
-const newFeeRow = (): FeeRow => ({ key: ++feeSeq, flowType: '', amount: '', date: '' });
-
-/* The Fees and charges tab: rows marked by their tick box, with + Row, Delete marked, Mark all and Demark all. */
-function FeesTable({ rows, onChange }: { rows: FeeRow[]; onChange: (r: FeeRow[]) => void }) {
-  const [marked, setMarked] = useState<number[]>([]);
-  const patch = (key: number, p: Partial<FeeRow>) => onChange(rows.map((r) => (r.key === key ? { ...r, ...p } : r)));
-  const toggle = (key: number) => setMarked((m) => (m.includes(key) ? m.filter((k) => k !== key) : [...m, key]));
-  return (
-    <Section title="Fees and charges">
-      <div className="overflow-hidden rounded-lg border border-line">
-        <table className="w-full text-md">
-          <thead className="bg-surface-subtle text-left text-xs text-ink-secondary">
-            <tr>
-              <th className="w-8 px-2 py-2" />
-              <th className="px-2 py-2 font-medium">Flow type</th>
-              <th className="px-2 py-2 font-medium">Amount (₹)</th>
-              <th className="px-2 py-2 font-medium">Date</th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((r) => (
-              <tr key={r.key} className="border-t border-line">
-                <td className="px-2 py-1.5"><input type="checkbox" aria-label={`Mark fee ${r.key}`} checked={marked.includes(r.key)} onChange={() => toggle(r.key)} /></td>
-                <td className="px-2 py-1.5"><Combobox dense value={r.flowType} onChange={(v) => patch(r.key, { flowType: v })} options={[]} /></td>
-                <td className="px-2 py-1.5"><TextInput dense type="number" min="0" step="0.01" value={r.amount} onChange={(e) => patch(r.key, { amount: e.target.value })} /></td>
-                <td className="px-2 py-1.5"><TextInput dense type="date" value={r.date} onChange={(e) => patch(r.key, { date: e.target.value })} /></td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-      <div className="flex flex-wrap gap-2">
-        <Button variant="secondary" size="sm" onClick={() => onChange([...rows, newFeeRow()])}>+ Row</Button>
-        <Button variant="secondary" size="sm" disabled={!marked.length} onClick={() => { const left = rows.filter((r) => !marked.includes(r.key)); onChange(left.length ? left : [newFeeRow()]); setMarked([]); }}>Delete marked</Button>
-        <Button variant="secondary" size="sm" disabled={!rows.length} onClick={() => setMarked(rows.map((r) => r.key))}>Mark all</Button>
-        <Button variant="secondary" size="sm" disabled={!marked.length} onClick={() => setMarked([])}>Demark all</Button>
-      </div>
-    </Section>
-  );
-}
 
 export default function Sanctions() {
   const [rows, setRows] = useState<Sanction[]>([]);
@@ -162,8 +135,11 @@ export default function Sanctions() {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [noticeTone, setNoticeTone] = useState<'success' | 'error'>('success');
+  // The corner message after Create and Approve: SAP's facility number on success, SAP's own words on a refusal.
+  const [toast, setToast] = useState<{ id: number; tone: 'success' | 'error'; message: string } | null>(null);
+  const notify = (tone: 'success' | 'error', message: string) => setToast({ id: Date.now(), tone, message });
   const [formOpen, setFormOpen] = useState(false);
-  const [draft, setDraft] = useState<SanctionDraft>(EMPTY_DRAFT);
+  const [draft, setDraft] = useState<SanctionDraft>(newDraft);
   const [formError, setFormError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -187,7 +163,7 @@ export default function Sanctions() {
   const [lists, setLists] = useState<Partial<Record<LookupName, MasterItem[]>>>({});
   const [listsError, setListsError] = useState<string | null>(null);
   useEffect(() => {
-    const names: LookupName[] = ['company-codes', 'business-partners', 'product-types'];
+    const names: LookupName[] = ['company-codes', 'business-partners', 'product-types', 'fee-flow-types'];
     Promise.allSettled(names.map((n) => getLookup(n))).then((results) => {
       const next: Partial<Record<LookupName, MasterItem[]>> = {};
       const failed: string[] = [];
@@ -198,40 +174,78 @@ export default function Sanctions() {
   }, []);
   const opts = (n: LookupName): MasterItem[] => lists[n] ?? [];
 
+  /* Business partners are searched on SAP, not in the loaded list: typing a number or name asks SAP for the
+     matching partners (all of them, however many). Names seen so far are kept, so the picked one still reads. */
+  const [partnerOpts, setPartnerOpts] = useState<MasterItem[] | null>(null);
+  const partnerNames = useRef(new Map<string, string>());
+  const partnerQuery = useRef<number | undefined>(undefined);
+  const remember = (items: MasterItem[]) => {
+    for (const i of items) partnerNames.current.set(i.code, i.desc);
+    return items;
+  };
+  const searchPartners = (q: string) => {
+    window.clearTimeout(partnerQuery.current);
+    partnerQuery.current = window.setTimeout(() => {
+      getLookup('business-partners', q.trim())
+        .then((items) => setPartnerOpts(remember(items)))
+        .catch(() => setPartnerOpts(null));
+    }, 300);
+  };
+  const partnerChoices = useMemo<MasterItem[]>(() => {
+    const base = partnerOpts ?? lists['business-partners'] ?? [];
+    const picked = draft.customerId;
+    return picked && !base.some((o) => o.code === picked)
+      ? [{ code: picked, desc: partnerNames.current.get(picked) ?? picked }, ...base]
+      : base;
+  }, [partnerOpts, lists, draft.customerId]);
+
+  /* The start date drives two things, as in LAS: the end date follows it (until the maker sets another), and so do the
+     dates of the fee rows that are still the start date. */
+  const changeStart = (v: string) => {
+    setDraft((d) => ({ ...d, startDate: v, endDate: v ? followEnd(d.endDate, d.startDate, v) : d.endDate }));
+    setFees((rows) => followStart(rows, draft.startDate, v));
+  };
   const set = <K extends keyof SanctionDraft>(key: K, value: SanctionDraft[K]) => setDraft((d) => ({ ...d, [key]: value }));
   const setF = <K extends keyof SanctionFilter>(key: K, value: SanctionFilter[K]) => setFilter((f) => ({ ...f, [key]: value }));
 
   const onCreate = (e: FormEvent) => {
     e.preventDefault();
-    const problem = validateDraft(draft);
-    if (problem) { setFormError(problem); return; }
+    const problem = validateDraft(draft, fees);
+    if (problem) { setFormError(problem); if (problem.startsWith('Fee/Charges')) setFormTab('fees'); return; }
     setSaving(true);
     setFormError(null);
     const body = { ...draft, isin: draft.isin.trim(), gstNumber: draft.gstNumber.trim() };
-    (editId ? updateSanction(editId, body) : createSanction(body))
+    const request: Promise<{ sanctionId: string }> = editId ? updateSanction(editId, body) : createSanction(body);
+    request
       .then((saved) => {
         setFormOpen(false);
-        setDraft(EMPTY_DRAFT);
+        setDraft(newDraft());
         setEditId(null);
-        setNoticeTone('success');
-        setNotice(`Sanction ${saved.sanctionId} ${editId ? 'updated' : 'created'} in SAP.`);
+        if (editId) {
+          setNoticeTone('success');
+          setNotice(`Sanction ${saved.sanctionId} updated in SAP.`);
+        } else {
+          notify('success', `Sanction ${saved.sanctionId} saved and submitted. A checker can now approve it.`);
+        }
         load(filter);
       })
-      .catch((err: unknown) => setFormError(messageOf(err)))
+      .catch((err: unknown) => {
+        setFormError(messageOf(err));
+        if (!editId) notify('error', `Sanction not saved. ${messageOf(err)}`);
+      })
       .finally(() => setSaving(false));
   };
 
   const onApprove = (row: Sanction) => {
     setBusyId(row.sanctionId);
     setNotice(null);
-    approveSanctions([row.sanctionId])
-      .then((updated) => {
-        const next = updated[0];
-        if (next) setRows((list) => list.map((r) => (r.sanctionId === next.sanctionId ? next : r)));
-        setNoticeTone('success');
-        setNotice(`Sanction ${row.sanctionId} approved.`);
+    approveSanctions([row])
+      .then(([result]) => {
+        // SAP made the facility and the row is approved: it has no further actions.
+        setRows((list) => list.map((r) => (r.sanctionId === row.sanctionId ? { ...r, status: 'approved', stage: 'Approved', dealNumber: result?.facilityNumber ?? r.dealNumber, allowedActions: [] } : r)));
+        notify('success', `Facility ${result?.facilityNumber ?? ''} created in SAP. Sanction ${row.sanctionId} approved.`);
       })
-      .catch((err: unknown) => { setNoticeTone('error'); setNotice(messageOf(err)); })
+      .catch((err: unknown) => notify('error', `Sanction ${row.sanctionId} not approved. ${messageOf(err)}`))
       .finally(() => setBusyId(null));
   };
 
@@ -239,7 +253,7 @@ export default function Sanctions() {
     setBusyId(row.sanctionId);
     setNotice(null);
     getSanction(row.sanctionId)
-      .then((d) => { setDraft(d); setEditId(row.sanctionId); setFormError(null); setFormTab('basic'); setFormOpen(true); })
+      .then((d) => { setDraft(d); setFees(followStart([newFeeRow()], '', d.startDate)); setEditId(row.sanctionId); setFormError(null); setFormTab('basic'); setFormOpen(true); })
       .catch((err: unknown) => { setNoticeTone('error'); setNotice(messageOf(err)); })
       .finally(() => setBusyId(null));
   };
@@ -271,6 +285,7 @@ export default function Sanctions() {
     {
       key: 'actions',
       label: 'Actions',
+      required: true,
       value: () => '',
       render: (row) => (
         <div className="flex gap-1.5">
@@ -295,7 +310,6 @@ export default function Sanctions() {
     { id: 'fees', label: 'Fees & Charges' },
     { id: 'security', label: 'Security Details', disabled: !draft.isSecured },
   ];
-  const [filtersOpen, setFiltersOpen] = useState(false);
   const [search, setSearch] = useState("");
   const q = search.trim().toLowerCase();
   const visibleRows = q ? rows.filter((r) => [r.sanctionId, r.customer, r.customerName].join(" ").toLowerCase().includes(q)) : rows;
@@ -320,31 +334,9 @@ export default function Sanctions() {
             {/* Counts come from the server once the list is filtered, so the tabs show none for now. */}
             <StatusTabs keys={TAB_KEYS} active={activeTab} count={() => 0} onSelect={(key) => setF("status", TAB_STATUS[key] ?? "")} />
             <div className="ml-auto flex flex-wrap items-center gap-2">
-              <label className="relative w-56">
-                <span className="sr-only">Search sanctions</span>
-                <Search size={14} aria-hidden="true" className="absolute left-2.5 top-1/2 -translate-y-1/2 text-ink-tertiary" />
-                <input
-                  type="search"
-                  placeholder="Search"
-                  value={search}
-                  onChange={(e) => setSearch(e.target.value)}
-                  className="h-[var(--spacing-control)] w-full rounded-sm border border-line-strong bg-surface pl-8 pr-3 text-md text-ink placeholder:text-ink-disabled"
-                />
-              </label>
-              <Button variant="secondary" onClick={() => setFiltersOpen((o) => !o)}>{filtersOpen ? "Hide filters" : "Filters"}</Button>
-              <Button onClick={() => { setFormError(null); setDraft(EMPTY_DRAFT); setEditId(null); setFormTab('basic'); setFees([newFeeRow()]); setFormOpen(true); }}>New sanction</Button>
+              <Button onClick={() => { setFormError(null); setDraft(newDraft()); setEditId(null); setFormTab('basic'); setFees(followStart([newFeeRow()], '', localDateIso())); setFormOpen(true); }}>New sanction</Button>
             </div>
           </div>
-
-          {/* 3. Customer and date filters, shown when needed */}
-          {filtersOpen && (
-            <div className="grid grid-cols-1 gap-3 border-b border-line bg-surface-subtle p-4 sm:grid-cols-2 lg:grid-cols-4">
-              <Field label="Customer from" htmlFor="f-cf"><TextInput dense id="f-cf" value={filter.customerFrom} onChange={(e) => setF("customerFrom", e.target.value)} /></Field>
-              <Field label="Customer to" htmlFor="f-ct"><TextInput dense id="f-ct" value={filter.customerTo} onChange={(e) => setF("customerTo", e.target.value)} /></Field>
-              <Field label="Sanction from" htmlFor="f-sf"><TextInput dense id="f-sf" value={filter.sanctionFrom} onChange={(e) => setF("sanctionFrom", e.target.value)} /></Field>
-              <Field label="Sanction to" htmlFor="f-st"><TextInput dense id="f-st" value={filter.sanctionTo} onChange={(e) => setF("sanctionTo", e.target.value)} /></Field>
-            </div>
-          )}
 
           {notice && <div className="px-4 pt-3"><Notification tone={noticeTone} onDismiss={() => setNotice(null)}>{notice}</Notification></div>}
 
@@ -355,6 +347,37 @@ export default function Sanctions() {
             rowKey="sanctionId"
             loading={loading}
             searchable={false}
+            rowsInput
+            showCount
+            exportName="sanctions.csv"
+            leading={<>
+              <label className="relative w-[300px]">
+                <span className="sr-only">Search sanctions</span>
+                <Search size={14} aria-hidden="true" className="absolute left-2.5 top-1/2 -translate-y-1/2 text-ink-tertiary" />
+                <input
+                  type="search"
+                  placeholder="Search all sanctions…"
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  className="h-7 w-full rounded-sm border border-line-strong bg-surface pl-8 pr-3 text-sm text-ink placeholder:text-ink-disabled"
+                />
+              </label>
+              <select
+                aria-label="Filter status"
+                value={filter.status}
+                onChange={(e) => setF("status", e.target.value as SanctionFilter['status'])}
+                className="h-7 rounded-sm border border-line-strong bg-surface px-2.5 text-sm text-ink"
+              >
+                <option value="">All statuses</option>
+                <option value="approved">Approved</option>
+                <option value="pending">Pending</option>
+                <option value="rejected">Rejected</option>
+              </select>
+            </>}
+            totals={{
+              sanctionId: 'Totals',
+              limitAmount: visibleRows.reduce((sum, r) => sum + (Number(r.limitAmount) || 0), 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
+            }}
             emptyTitle={loadError ? "Sanctions are not available" : "No sanctions found"}
             emptyText={loadError ?? "Sanctions matching the filter will be listed here."}
           />
@@ -368,13 +391,31 @@ export default function Sanctions() {
         subtitle={editId ? 'Saves the changes in SAP.' : 'Creates the sanction in SAP (R002).'}
         onClose={() => { setFormOpen(false); setEditId(null); }}
         footer={
-          <>
-            <Button variant="secondary" onClick={() => { setFormOpen(false); setEditId(null); }}>Cancel</Button>
-            <Button type="submit" form="sanction-form" disabled={saving}>{saving ? 'Saving…' : editId ? 'Save changes' : 'Create sanction'}</Button>
-          </>
+          /* One row: the remarks box (always visible, whichever tab is open) and the Create button. */
+          <div className="flex w-full items-stretch gap-3">
+            <div className="min-w-0 flex-1">
+              <label htmlFor="s-remarks" className="sr-only">Remarks</label>
+              <textarea
+                id="s-remarks"
+                rows={1}
+                maxLength={255}
+                placeholder="Remarks for the checker (optional)"
+                value={draft.remarks}
+                onChange={(e) => set('remarks', e.target.value)}
+                className="block h-[var(--spacing-control)] w-full resize-none rounded-sm border border-line-strong bg-surface px-3 py-1.5 text-md text-ink placeholder:text-ink-disabled"
+              />
+            </div>
+            <Button type="submit" form="sanction-form" disabled={saving} className="h-auto! self-stretch">{saving ? 'Saving…' : editId ? 'Save changes' : 'Create'}</Button>
+          </div>
         }
       >
-        <form id="sanction-form" onSubmit={onCreate} className="flex flex-col gap-4">
+        <form
+          id="sanction-form"
+          onSubmit={onCreate}
+          // Enter inside a field must not create the sanction: only the Create button does.
+          onKeyDown={(e) => { if (e.key === 'Enter' && (e.target as HTMLElement).tagName === 'INPUT') e.preventDefault(); }}
+          className="flex flex-col gap-4"
+        >
           {listsError && <Notification tone="warning">{listsError}</Notification>}
 
           <Tabs items={formTabs} active={currentFormTab} onSelect={(id) => setFormTab(id as 'basic' | 'fees' | 'security')} sub />
@@ -383,7 +424,7 @@ export default function Sanctions() {
           <Section title="Customer and product">
             <Row2>
               <Field label="Company code" required htmlFor="s-cc"><Combobox dense id="s-cc" value={draft.companyCode} onChange={(v) => set('companyCode', v)} options={opts('company-codes')} /></Field>
-              <Field label="Customer ID" required htmlFor="s-cust"><Combobox dense id="s-cust" value={draft.customerId} onChange={(v) => set('customerId', v)} options={opts('business-partners')} /></Field>
+              <Field label="Customer ID" required htmlFor="s-cust"><Combobox dense id="s-cust" value={draft.customerId} onChange={(v) => set('customerId', v)} options={partnerChoices} onSearch={searchPartners} /></Field>
               <Field label="Product type" required htmlFor="s-ptype"><Combobox dense id="s-ptype" value={draft.productType} onChange={(v) => set('productType', v)} options={opts('product-types')} /></Field>
               <Field label="Product category" required htmlFor="s-cat">
                 <Combobox dense id="s-cat" value={draft.productCategory} onChange={(v) => set('productCategory', v as SanctionDraft['productCategory'])} options={[{ code: 'LOAN', desc: 'Loan' }, { code: 'DEB', desc: 'Debenture' }]} />
@@ -393,9 +434,9 @@ export default function Sanctions() {
 
           <Section title="Validity, limit and tax">
             <Row2>
-              <Field label="Start date" required htmlFor="s-start"><TextInput dense id="s-start" type="date" value={draft.startDate} onChange={(e) => set('startDate', e.target.value)} /></Field>
-              <Field label="End date" required htmlFor="s-end"><TextInput dense id="s-end" type="date" value={draft.endDate} onChange={(e) => set('endDate', e.target.value)} /></Field>
-              <Field label="Limit amount" required htmlFor="s-limit"><TextInput dense id="s-limit" type="number" min="0" step="0.01" value={draft.limitAmount} onChange={(e) => set('limitAmount', e.target.value)} /></Field>
+              <Field label="Start date" required htmlFor="s-start"><DateInput id="s-start" value={draft.startDate} onChange={changeStart} /></Field>
+              <Field label="End date" required htmlFor="s-end"><DateInput id="s-end" value={draft.endDate} onChange={(v) => set('endDate', v)} /></Field>
+              <Field label="Limit amount" required htmlFor="s-limit"><AmountInput dense id="s-limit" label="Limit amount" value={draft.limitAmount} onChange={(v) => set('limitAmount', v)} /></Field>
               <Field label="GST number" htmlFor="s-gst"><TextInput dense id="s-gst" maxLength={20} value={draft.gstNumber} onChange={(e) => set('gstNumber', e.target.value.toUpperCase())} /></Field>
             </Row2>
           </Section>
@@ -414,17 +455,24 @@ export default function Sanctions() {
 
           </>)}
 
-          {currentFormTab === 'fees' && <FeesTable rows={fees} onChange={setFees} />}
+          {currentFormTab === 'fees' && (
+            <div className="min-h-[min(40vh,320px)]">
+              <p className="mb-2 text-xs text-ink-tertiary">
+                Fee dates must fall between the start date{draft.startDate ? ` (${dmy(draft.startDate)})` : ''} and the end date{draft.endDate ? ` (${dmy(draft.endDate)})` : ''}.
+              </p>
+              <FeesTable rows={fees} onChange={setFees} principal={Number(draft.limitAmount) || 0} flowTypes={opts('fee-flow-types')} />
+            </div>
+          )}
 
           {currentFormTab === 'security' && (<>
             {!showSecurity && <Notification tone="warning">Tick Secured on Basic Details (or choose the Debenture category) to make these fields required.</Notification>}
             <Section title="Security issue">
               <Row2>
                 <Field label="ISIN" required htmlFor="d-isin"><TextInput dense id="d-isin" maxLength={12} value={draft.isin} onChange={(e) => set('isin', e.target.value.toUpperCase())} /></Field>
-                <Field label="Issue start date" required htmlFor="d-is"><TextInput dense id="d-is" type="date" value={draft.issueStart} onChange={(e) => set('issueStart', e.target.value)} /></Field>
-                <Field label="Issue end date" required htmlFor="d-ie"><TextInput dense id="d-ie" type="date" value={draft.issueEnd} onChange={(e) => set('issueEnd', e.target.value)} /></Field>
+                <Field label="Issue start date" required htmlFor="d-is"><DateInput id="d-is" value={draft.issueStart} onChange={(v) => set('issueStart', v)} /></Field>
+                <Field label="Issue end date" required htmlFor="d-ie"><DateInput id="d-ie" value={draft.issueEnd} onChange={(v) => set('issueEnd', v)} /></Field>
                 <Field label="Issue interest rate" htmlFor="d-int"><TextInput dense id="d-int" type="number" min="0" step="0.0001" value={draft.issueInterest} onChange={(e) => set('issueInterest', e.target.value)} /></Field>
-                <Field label="Face value" required htmlFor="d-fv"><TextInput dense id="d-fv" type="number" min="0" step="0.01" value={draft.faceValue} onChange={(e) => set('faceValue', e.target.value)} /></Field>
+                <Field label="Face value" required htmlFor="d-fv"><AmountInput dense id="d-fv" label="Face value" value={draft.faceValue} onChange={(v) => set('faceValue', v)} /></Field>
               </Row2>
             </Section>
 
@@ -432,7 +480,7 @@ export default function Sanctions() {
               <Row2>
                 <Field label="Interest calculation method" htmlFor="d-calc"><Combobox dense id="d-calc" value={draft.intCalc} onChange={(v) => set('intCalc', v)} options={INTEREST_CALC_METHODS} /></Field>
                 <Field label="Interest repayment frequency" htmlFor="d-freq"><Combobox dense id="d-freq" value={draft.intFreq} onChange={(v) => set('intFreq', v)} options={INTEREST_FREQUENCIES} /></Field>
-                <Field label="Redemption principal" htmlFor="d-red"><TextInput dense id="d-red" type="number" min="0" step="0.000001" value={draft.redemptionPrincipal} onChange={(e) => set('redemptionPrincipal', e.target.value)} /></Field>
+                <Field label="Redemption principal" htmlFor="d-red"><AmountInput dense id="d-red" label="Redemption principal" value={draft.redemptionPrincipal} onChange={(v) => set('redemptionPrincipal', v)} /></Field>
               </Row2>
             </Section>
           </>)}
@@ -457,6 +505,7 @@ export default function Sanctions() {
           <TextInput dense id="pb-remarks" maxLength={255} value={pushRemarks} onChange={(e) => setPushRemarks(e.target.value)} />
         </Field>
       </Modal>
+      {toast && <Toast key={toast.id} tone={toast.tone} onDismiss={() => setToast(null)}>{toast.message}</Toast>}
     </>
   );
 }

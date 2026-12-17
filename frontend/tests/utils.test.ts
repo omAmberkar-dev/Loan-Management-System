@@ -1,6 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { displayToIso, formatDay, isoToDisplay, maskDisplayDate } from '../src/utils/dates.ts';
+import { displayToIso, formatDateTime, formatDay, isoToDisplay, localDateIso, maskDisplayDate } from '../src/utils/dates.ts';
+
+test('dates and times are shown in IST whatever the time zone', () => {
+  // 20:00 UTC on 4 March is 01:30 IST on 5 March.
+  assert.equal(localDateIso('2026-03-04T20:00:00Z'), '2026-03-05');
+  assert.equal(formatDay('2026-03-04T20:00:00Z'), '05-Mar-2026');
+  assert.equal(formatDateTime('2026-03-04T20:00:00Z'), '05-Mar-2026 01:30');
+});
 import { toCsv } from '../src/utils/csv.ts';
 
 test('dates convert between ISO and dd-mm-yyyy and reject impossible dates', () => {

@@ -18,7 +18,10 @@ export default function DateInput({ value, onChange, error, disabled, id, ...pro
   const [text, setText] = useState(isoToDisplay(value));
   const picker = useRef<HTMLInputElement>(null);
 
-  useEffect(() => setText(isoToDisplay(value)), [value]);
+  // Follow the value only when it changed from outside: it already equals what the typed text reads as, otherwise.
+  useEffect(() => {
+    setText((current) => (displayToIso(current) === value ? current : isoToDisplay(value)));
+  }, [value]);
 
   const handleText = (raw: string) => {
     const masked = maskDisplayDate(raw);

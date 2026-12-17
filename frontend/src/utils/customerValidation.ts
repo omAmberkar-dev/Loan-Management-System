@@ -4,6 +4,7 @@
  * `gst.<n>` keys point at a GST row.
  */
 import { phoneRuleFor } from '../data/countryCodes.ts';
+import { localDateIso } from './dates.ts';
 import type { CustomerForm, VerificationType } from '../types/customer.ts';
 import { CHECKS, isVerified } from './verificationKeys.ts';
 
@@ -101,7 +102,7 @@ export function validateCustomer(form: CustomerForm, { services = [] }: { servic
     if (!aadhaar) errors.cu_aadhaar = MANDATORY;
     else if (!AADHAAR.test(aadhaar)) errors.cu_aadhaar = 'Enter a valid 12-digit Aadhaar number';
     if (!blank(form.cu_dob)) {
-      if (form.cu_dob > new Date().toISOString().slice(0, 10)) errors.cu_dob = 'The date of birth cannot be in the future';
+      if (form.cu_dob > localDateIso()) errors.cu_dob = 'The date of birth cannot be in the future';
       else if (ageOf(form.cu_dob) < MIN_AGE) errors.cu_dob = `The customer must be at least ${MIN_AGE} years old`;
     }
   }

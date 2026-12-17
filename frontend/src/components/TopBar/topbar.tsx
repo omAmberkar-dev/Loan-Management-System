@@ -22,7 +22,10 @@ export default function TopBar({ onMenuClick }: { onMenuClick: () => void }) {
       </button>
       <div className="flex items-center gap-3">
         <img src={logo} alt="Fourth Signal" className="h-7 w-auto" />
-        <span className="border-l border-line pl-3 text-sm font-semibold text-dark-blue">LMS Central</span>
+        <span className="flex flex-col border-l border-line pl-3 leading-tight">
+          <span className="text-sm font-semibold text-dark-blue">Loan Management System</span>
+          <span className="text-xs text-ink-tertiary">Lending operations</span>
+        </span>
       </div>
       <div className="ml-auto flex items-center gap-3">
         <SapBridgeChip />
