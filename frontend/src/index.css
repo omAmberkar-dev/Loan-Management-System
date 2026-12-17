@@ -148,3 +148,55 @@
     outline-offset: 2px;
   }
 }
+
+/*
+ * Theme change animation (utils/theme.ts changeTheme). The new theme is revealed as a circle that grows from the
+ * switch. The browser's default cross-fade is turned off so the circle is the only motion. Browsers without view
+ * transitions get a short colour fade instead (the .theme-fade class). Both are skipped for reduced motion.
+ */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+::view-transition-old(root) {
+  z-index: 1;
+}
+
+::view-transition-new(root) {
+  z-index: 2;
+}
+
+html.theme-fade,
+html.theme-fade *,
+html.theme-fade *::before,
+html.theme-fade *::after {
+  transition:
+    background-color 0.35s ease,
+    border-color 0.35s ease,
+    color 0.35s ease,
+    fill 0.35s ease,
+    box-shadow 0.35s ease !important;
+}
+
+@keyframes theme-icon-in {
+  from {
+    opacity: 0;
+    transform: rotate(-90deg) scale(0.4);
+  }
+  to {
+    opacity: 1;
+    transform: rotate(0) scale(1);
+  }
+}
+
+.theme-icon-in {
+  animation: theme-icon-in 0.45s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .theme-icon-in {
+    animation: none;
+  }
+}
