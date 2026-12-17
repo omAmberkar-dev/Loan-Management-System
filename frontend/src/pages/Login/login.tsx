@@ -13,14 +13,19 @@ import SapStatusNotice from '../../components/SapStatusNotice';
 import ThemeToggle from '../../components/ThemeToggle';
 import { ApiError } from '../../utils/apiClient';
 
+// TEMPORARY: the demo account is filled in so the app can be tried without typing it. Remove these two lines and the
+// resets below when sign-in moves to SAP (see backend/app/services/auth_service.py, DEMO_USER).
+const DEMO_USERNAME = 'demo';
+const DEMO_PASSWORD = 'demo';
+
 type FieldErrors = Partial<Record<'username' | 'password' | 'captcha', string>>;
 
 export default function Login() {
   const { status, notice, signIn } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
-  const [username, setUsername] = useState('');
-  const [password, setPassword] = useState('');
+  const [username, setUsername] = useState(DEMO_USERNAME);
+  const [password, setPassword] = useState(DEMO_PASSWORD);
   const [showPassword, setShowPassword] = useState(false);
   const [captchaId, setCaptchaId] = useState('');
   const [captchaInput, setCaptchaInput] = useState('');
@@ -60,7 +65,7 @@ export default function Login() {
       if (err instanceof ApiError && err.details?.details?.field === 'captcha') {
         setErrors({ captcha: err.message });
       } else {
-        setPassword('');
+        setPassword(DEMO_PASSWORD);
         setMessage(
           err instanceof ApiError
             ? err.message
